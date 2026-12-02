@@ -1,0 +1,104 @@
+import { useEffect, useState } from "react";
+import { api } from "../api/client";
+import type { ReleaseView } from "../api/types";
+import { useStore } from "../state/store";
+
+export function RuntimesPanel() {
+  const { runtimes, refreshRuntimes, setError } = useStore();
+  const [path, setPath] = useState("");
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [releases, setReleases] = useState<{ platform: string; releases: ReleaseView[] } | null>(null);
+
+  useEffect(() => {
+    void refreshRuntimes();
+  }, [refreshRuntimes]);
+
+  const act = async (label: string, fn: () => Promise<unknown>) => {
+    setBusy(label);
+    try {
+      await fn();
+      await refreshRuntimes();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="panel scroll">
+      <h3>Runtimes</h3>
+      <table className="data">
+        <thead>
+          <tr><th>Name</th><th>Version</th><th>Kind</th><th>Support</th><th>Features</th><th /></tr>
+        </thead>
+        <tbody>
+          {runtimes.map((r) => (
+            <tr key={r.id} title={r.binary}>
+              <td>{r.name}{r.status !== "ok" && <span className="badge critical"> {r.status}</span>}</td>
+              <td>{r.label}</td>
+              <td>{r.kind}</td>
+              <td><span className={`badge ${r.support ?? ""}`}>{r.support ?? "?"}</span></td>
+              <td className="chips">
+                {r.info &&
+                  Object.entries(r.info.capabilities)
+                    .filter(([, on]) => on)
+                    .map(([k]) => <span key={k} className="chip">{k}</span>)}
+              </td>
+              <td className="actions">
+                <button disabled={!!busy} onClick={() => act("refresh", () => api.refreshRuntime(r.id))}>Re-probe</button>
+                <button disabled={!!busy} onClick={() => act("remove", () => api.removeRuntime(r.id))}>Remove</button>
+              </td>
+            </tr>
+          ))}
+          {runtimes.length === 0 && (
+            <tr><td colSpan={6} className="muted">No runtimes yet: register a local build or install a release.</td></tr>
+          )}
+        </tbody>
+      </table>
+      {runtimes.some((r) => r.error) && (
+        <ul className="errors">{runtimes.filter((r) => r.error).map((r) => <li key={r.id}>{r.name}: {r.error}</li>)}</ul>
+      )}
+
+      <h4>Register a local build</h4>
+      <div className="form-row">
+        <input placeholder="build directory, install prefix or bin/praenora" value={path} onChange={(e) => setPath(e.target.value)} />
+        <input placeholder="name (optional)" value={name} onChange={(e) => setName(e.target.value)} className="short" />
+        <button disabled={!path || !!busy} onClick={() => act("add", () => api.addRuntime(path, name || undefined)).then(() => setPath(""))}>
+          Register
+        </button>
+      </div>
+
+      <h4>
+        Releases{" "}
+        <button disabled={!!busy} onClick={() => act("releases", async () => setReleases(await api.releases(true)))}>
+          {releases ? "Refresh" : "Check GitHub"}
+        </button>
+      </h4>
+      {releases && (
+        <table className="data">
+          <thead><tr><th>Version</th><th>Published</th><th>Archive ({releases.platform})</th><th /></tr></thead>
+          <tbody>
+            {releases.releases.map((r) => (
+              <tr key={r.version}>
+                <td>{r.version}{r.prerelease && " (pre-release)"}</td>
+                <td>{r.published_at?.slice(0, 10)}</td>
+                <td>{r.asset ? `${r.asset.name} (${(r.asset.size / 1e6).toFixed(1)} MB)` : "none for this platform"}</td>
+                <td>
+                  {r.installed ? (
+                    <span className="muted">installed</span>
+                  ) : (
+                    <button disabled={!r.asset || !!busy} onClick={() => act("install", () => api.installRelease(r.version))}>
+                      {busy === "install" ? "Installing…" : "Install"}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}

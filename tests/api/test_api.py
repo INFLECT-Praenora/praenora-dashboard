@@ -1,0 +1,189 @@
+import time
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from praenora_dashboard.app import create_app
+from praenora_dashboard.config import Settings
+from tests.conftest import FIXTURES
+
+WS = Path(__file__).parents[1] / "fixtures" / "workspaces" / "estimate-predict"
+
+
+@pytest.fixture
+def client(tmp_path: Path):
+    app = create_app(Settings(data_dir=tmp_path / "data"))
+    with TestClient(app, base_url="http://127.0.0.1") as c:
+        yield c
+
+
+def setup_run_env(client: TestClient, binary: Path) -> tuple[str, str]:
+    rt = client.post("/api/runtimes", json={"path": str(binary.parent.parent), "name": "fake"})
+    assert rt.status_code == 201, rt.text
+    ws = client.post("/api/workspaces", json={"name": "ep", "root": str(WS)})
+    assert ws.status_code == 201, ws.text
+    return rt.json()["id"], ws.json()["id"]
+
+
+def wait_state(client: TestClient, run_id: str, states: set[str], timeout: float = 15) -> dict:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        record = client.get(f"/api/runs/{run_id}").json()
+        if record["state"] in states:
+            return record
+        time.sleep(0.05)
+    raise AssertionError(f"run {run_id} never reached {states}")
+
+
+def test_runtime_and_workspace_endpoints(client: TestClient, fake_runtime) -> None:
+    rt_id, ws_id = setup_run_env(client, fake_runtime("develop-estimate-predict"))
+    runtimes = client.get("/api/runtimes").json()
+    assert runtimes[0]["id"] == rt_id and runtimes[0]["info"]["capabilities"]["trace_timings"]
+    assert runtimes[0]["label"].startswith("0.2.0")
+    configs = client.get(f"/api/workspaces/{ws_id}/configs").json()
+    assert configs == [
+        {
+            "path": "workflow.yaml",
+            "workflow": {"name": "example.estimate-predict", "version": "0.1.0"},
+        }
+    ]
+    graph = client.get(
+        f"/api/workspaces/{ws_id}/graph", params={"config": "workflow.yaml", "runtime_id": rt_id}
+    )
+    assert graph.status_code == 200 and len(graph.json()["nodes"]) == 5
+    assert client.post(f"/api/runtimes/{rt_id}/refresh").status_code == 200
+    assert client.get("/api/compat").json()["formats"]["status-snapshot"] == ["0.1.0"]
+
+
+def test_config_outside_workspace_is_forbidden(client: TestClient, fake_runtime) -> None:
+    rt_id, ws_id = setup_run_env(client, fake_runtime())
+    response = client.get(
+        f"/api/workspaces/{ws_id}/graph",
+        params={"config": "../../conftest.py", "runtime_id": rt_id},
+    )
+    assert response.status_code == 403
+
+
+def test_validate_reports_diagnostics(client: TestClient, fake_runtime) -> None:
+    rt_id, ws_id = setup_run_env(client, fake_runtime(exit_code=3))
+    response = client.post(
+        f"/api/workspaces/{ws_id}/validate", json={"config": "workflow.yaml", "runtime_id": rt_id}
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"]["name"] == "CONFIG_INVALID"
+    assert response.json()["detail"]["diagnostics"]
+
+
+def test_run_lifecycle(client: TestClient, fake_runtime) -> None:
+    rt_id, ws_id = setup_run_env(client, fake_runtime("v0.2.0-estimate-predict"))
+    created = client.post(
+        "/api/runs", json={"runtime_id": rt_id, "workspace_id": ws_id, "config": "workflow.yaml"}
+    )
+    assert created.status_code == 201, created.text
+    run_id = created.json()["id"]
+    record = wait_state(client, run_id, {"completed", "failed"})
+    assert record["state"] == "completed"
+    summary = client.get(f"/api/runs/{run_id}/timeline").json()
+    assert len(summary["ticks"]) == 12
+    logs = client.get(f"/api/runs/{run_id}/logs", params={"tick": 3}).json()
+    assert logs["total"] > 0 and all(r["attributes"]["tick"] == 3 for r in logs["records"])
+    entries = client.get(
+        f"/api/runs/{run_id}/messages", params={"tick": 0, "step": "estimate"}
+    ).json()
+    first_in = next(e for e in entries if e["direction"] == "in")
+    full = client.get(f"/api/runs/{run_id}/messages/{first_in['idx']}").json()
+    assert full["envelope"]["source"] == first_in["source"]
+    assert client.get(f"/api/runs/{run_id}/graph").json()["schedule"] == ["estimate", "predict"]
+    assert client.get(f"/api/runs/{run_id}/record").json()["kind"] == "run-record"
+    assert len(client.get(f"/api/runs/{run_id}/status-history").json()) >= 1
+    assert client.get(f"/api/runs/{run_id}/messages/99999").status_code == 404
+    assert client.delete(f"/api/runs/{run_id}").status_code == 204
+    assert client.get(f"/api/runs/{run_id}").status_code == 404
+
+
+def test_stream(client: TestClient, fake_runtime) -> None:
+    rt_id, ws_id = setup_run_env(client, fake_runtime("develop-estimate-predict", delay=0.05))
+    run_id = client.post(
+        "/api/runs", json={"runtime_id": rt_id, "workspace_id": ws_id, "config": "workflow.yaml"}
+    ).json()["id"]
+    with client.websocket_connect(f"ws://127.0.0.1/api/runs/{run_id}/stream") as ws:
+        hello = ws.receive_json()
+        assert hello["type"] == "hello" and hello["live"] is True
+        ticks = {t["tick"] for t in hello["summary"]["ticks"] if t["duration_ns"] is not None}
+        while True:
+            message = ws.receive_json()
+            if message["type"] == "end":
+                break
+            ticks |= {e["tick"] for e in message["events"] if e["kind"] == "tick"}
+    assert ticks == set(range(12))
+    timings = client.get(f"/api/runs/{run_id}/timings").json()
+    assert sum(s["name"] == "invoke" for s in timings["spans"]) == 24
+
+
+def test_import_and_layouts(client: TestClient) -> None:
+    imported = client.post(
+        "/api/runs/import", json={"path": str(FIXTURES / "v0.2.0-estimate-predict")}
+    )
+    assert imported.status_code == 201
+    run_id = imported.json()["id"]
+    assert len(client.get(f"/api/runs/{run_id}/graph").json()["edges"]) == 5
+    with client.websocket_connect(f"ws://127.0.0.1/api/runs/{run_id}/stream") as ws:
+        assert ws.receive_json()["live"] is False
+        assert ws.receive_json()["type"] == "end"
+    layout = {"grid": {"root": {}}, "panels": {}}
+    assert client.put("/api/layouts/mine", json={"layout": layout}).status_code == 200
+    assert client.get("/api/layouts/mine").json()["layout"] == layout
+    assert [entry["name"] for entry in client.get("/api/layouts").json()] == ["mine"]
+    assert client.delete("/api/layouts/mine").status_code == 204
+    assert client.get("/api/layouts/mine").status_code == 404
+
+
+def test_allowed_roots_confine_registration(tmp_path: Path, fake_runtime) -> None:
+    allowed = tmp_path / "allowed"
+    allowed.mkdir()
+    settings = Settings(data_dir=tmp_path / "data", allowed_roots=[allowed])
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as c:
+        binary = fake_runtime()
+        assert c.post("/api/runtimes", json={"path": str(binary)}).status_code == 403
+        assert c.post("/api/workspaces", json={"name": "x", "root": str(WS)}).status_code == 403
+        assert c.post("/api/runs/import", json={"path": str(FIXTURES)}).status_code == 403
+
+
+def test_attachments_validate_the_address_and_report_unreachable_servers(client):
+    assert client.get("/api/attachments").json() == []
+    bad = client.post("/api/attachments", json={"address": "ftp://example"})
+    assert bad.status_code == 422
+    assert client.delete("/api/attachments/attach-nope").status_code == 404
+    # nothing listens on port 9 (discard): the attachment exists and says why it has no runs
+    made = client.post("/api/attachments", json={"address": "http://127.0.0.1:9"})
+    assert made.status_code == 201
+    doc = made.json()
+    assert doc["runs"] == [] and doc["error"]
+    assert "token" not in doc
+    assert client.delete(f"/api/attachments/{doc['id']}").status_code == 204
+
+
+def test_unknown_api_paths_answer_json_404_not_the_app(tmp_path: Path):
+    static = tmp_path / "static"
+    static.mkdir()
+    (static / "index.html").write_text("<html></html>")
+    app = create_app(Settings(data_dir=tmp_path / "data", static_dir=static))
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        assert (
+            client.get("/runs/some-run").text == "<html></html>"
+        )  # client-side routes get the app
+        response = client.get("/api/no-such-route")
+        assert response.status_code == 404
+        assert response.headers["content-type"].startswith("application/json")
+
+
+def test_logs_tail_returns_the_latest_records(client: TestClient) -> None:
+    imported = client.post(
+        "/api/runs/import", json={"path": str(FIXTURES / "v0.2.0-estimate-predict")}
+    )
+    run_id = imported.json()["id"]
+    everything = client.get(f"/api/runs/{run_id}/logs", params={"limit": 5000}).json()
+    tail = client.get(f"/api/runs/{run_id}/logs", params={"limit": 2, "tail": True}).json()
+    assert tail["total"] == everything["total"] > 2
+    assert tail["records"] == everything["records"][-2:]

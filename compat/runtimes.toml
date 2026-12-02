@@ -1,0 +1,33 @@
+# Praenora runtime versions and document formats the dashboard knows.
+#
+# A runtime's support level is computed from this file when it is probed:
+#   supported       its version is listed below with status "supported" and every format it
+#                   reports is known;
+#   experimental    every format it reports is known, but the version is not listed (a local
+#                   build of `develop`, which reports the last released version, is identified
+#                   by its git commit instead and lands here or under its listed version);
+#   unknown-format  it reports a format version the parsers do not know; runs still work, but
+#                   what the dashboard reads from them is best effort.
+#
+# To support a new runtime version: capture a fixture run with scripts/capture_fixture.py,
+# add the version and any new format versions here, and make the parser tests pass.
+
+[formats]
+status-snapshot = ["0.1.0"]
+run-record = ["0.2.0"]
+workflow-config = ["0.1.0"]
+workflow-definition = ["0.1.0"]
+capability-definition = ["0.1.0"]
+
+[[runtime]]
+version = "0.2.0"
+status = "supported"
+fixtures = ["v0.2.0-estimate-predict"]
+notes = "First release. CLI only: status file, JSON logs, message trace."
+
+[[runtime]]
+version = "0.2.0+develop"
+status = "supported"
+fixtures = ["develop-estimate-predict"]
+notes = """Next release in development (develop branch, still reports 0.2.0). Adds praenora.-prefixed \
+log attributes, status timings, the timing profile and the control API."""

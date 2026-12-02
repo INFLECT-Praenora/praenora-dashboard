@@ -1,0 +1,80 @@
+"""FastAPI application factory."""
+
+from __future__ import annotations
+
+import platform
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from praenora_dashboard import __version__
+from praenora_dashboard.api import attachments, layouts, runs, runtimes, stream, workspaces
+from praenora_dashboard.api.auth import require_token
+from praenora_dashboard.api.deps import install_error_handlers
+from praenora_dashboard.api.hosts import HostCheck, allowed_hosts
+from praenora_dashboard.config import Settings
+from praenora_dashboard.services import Services
+
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+def create_app(settings: Settings) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.services = Services.build(settings)
+        try:
+            yield
+        finally:
+            await app.state.services.close()
+
+    app = FastAPI(title="Praenora Dashboard", version=__version__, lifespan=lifespan)
+    app.state.settings = settings
+    install_error_handlers(app)
+    if settings.token is None:  # without a token, refuse other host names (DNS rebinding)
+        app.add_middleware(HostCheck, allowed=allowed_hosts(settings.host, settings.allowed_hosts))
+
+    public = APIRouter(prefix="/api")
+
+    @public.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    api = APIRouter(prefix="/api", dependencies=[Depends(require_token)])
+
+    @api.get("/info")
+    def info() -> dict[str, object]:
+        return {
+            "version": __version__,
+            "platform": f"{platform.system().lower()}-{platform.machine().lower()}",
+            "data_dir": str(settings.data_dir),
+            "auth_required": settings.token is not None,
+        }
+
+    for module in (runtimes, workspaces, runs, layouts, attachments):
+        api.include_router(module.router)
+    app.include_router(public)
+    app.include_router(api)
+    app.include_router(stream.router, prefix="/api")
+    _mount_static(app, settings.static_dir or STATIC_DIR)
+    return app
+
+
+def _mount_static(app: FastAPI, static_dir: Path) -> None:
+    index = static_dir / "index.html"
+    if not index.is_file():
+        return
+    if (static_dir / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=static_dir / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str) -> FileResponse:
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(404, f"no API route /{path}")
+        candidate = (static_dir / path).resolve()
+        if path and candidate.is_file() and candidate.is_relative_to(static_dir.resolve()):
+            return FileResponse(candidate)
+        return FileResponse(index)

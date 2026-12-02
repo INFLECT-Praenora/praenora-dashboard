@@ -1,0 +1,143 @@
+"""Runs: launch, stop, import, and everything recorded about them."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+
+from praenora_dashboard.api.deps import get_services
+from praenora_dashboard.runs.ingest.timings import TimingProfile, parse_timings
+from praenora_dashboard.runs.ingest.trace import read_trace_record
+from praenora_dashboard.runs.manager import RunRequest
+from praenora_dashboard.runs.models import RunRecord
+from praenora_dashboard.services import Services
+from praenora_dashboard.workspaces.models import WorkflowGraph
+
+router = APIRouter()
+
+
+class ImportBody(BaseModel):
+    path: str
+    name: str | None = None
+
+
+def view(s: Services, record: RunRecord) -> dict[str, Any]:
+    return {**record.model_dump(mode="json"), "live": record.id in s.manager.live}
+
+
+@router.get("/runs")
+def list_runs(s: Services = Depends(get_services)) -> list[dict[str, Any]]:
+    return [view(s, r) for r in s.runs.list()]
+
+
+@router.post("/runs", status_code=201)
+async def start_run(body: RunRequest, s: Services = Depends(get_services)) -> dict[str, Any]:
+    return view(s, await s.manager.start(body))
+
+
+@router.post("/runs/import", status_code=201)
+def import_run(body: ImportBody, s: Services = Depends(get_services)) -> dict[str, Any]:
+    path = s.check_registrable(Path(body.path))
+    return view(s, s.runs.import_dir(path, body.name))
+
+
+@router.get("/runs/{run_id}")
+def get_run(run_id: str, s: Services = Depends(get_services)) -> dict[str, Any]:
+    return view(s, s.runs.require(run_id))
+
+
+@router.delete("/runs/{run_id}", status_code=204)
+def delete_run(run_id: str, s: Services = Depends(get_services)) -> Response:
+    s.runs.require(run_id)
+    s.manager.delete(run_id)
+    return Response(status_code=204)
+
+
+@router.post("/runs/{run_id}/stop", status_code=202)
+async def stop_run(run_id: str, s: Services = Depends(get_services)) -> dict[str, Any]:
+    return view(s, await s.manager.stop(run_id))
+
+
+@router.get("/runs/{run_id}/graph")
+def run_graph(run_id: str, s: Services = Depends(get_services)) -> WorkflowGraph:
+    graph = s.manager.graph(run_id)
+    if graph is None:
+        raise HTTPException(404, f"run {run_id} has no workflow graph")
+    return graph
+
+
+@router.get("/runs/{run_id}/timeline")
+def timeline(run_id: str, s: Services = Depends(get_services)) -> dict[str, Any]:
+    return s.manager.timeline(run_id).to_summary()
+
+
+@router.get("/runs/{run_id}/status-history")
+def status_history(run_id: str, s: Services = Depends(get_services)) -> list[dict[str, Any]]:
+    path = s.runs.require(run_id).paths().status_history
+    if not path.is_file():
+        return []
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+@router.get("/runs/{run_id}/record")
+def run_record(run_id: str, s: Services = Depends(get_services)) -> dict[str, Any]:
+    path = s.runs.require(run_id).paths().record
+    try:
+        return json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(404, f"run {run_id} has no run record") from exc
+
+
+@router.get("/runs/{run_id}/logs")
+def logs(
+    run_id: str,
+    tick: int | None = None,
+    level: str | None = None,
+    step: str | None = None,
+    offset: int = 0,
+    limit: int = 500,
+    tail: bool = False,
+    s: Services = Depends(get_services),
+) -> dict[str, Any]:
+    timeline = s.manager.timeline(run_id)
+    total, records = timeline.logs(tick, level, step, offset, min(limit, 5000), tail)
+    return {"total": total, "records": [r.model_dump() for r in records]}
+
+
+@router.get("/runs/{run_id}/messages")
+def messages(
+    run_id: str,
+    tick: int | None = None,
+    step: str | None = None,
+    s: Services = Depends(get_services),
+) -> list[dict[str, Any]]:
+    return [e.model_dump() for e in s.manager.timeline(run_id).messages(tick, step)]
+
+
+@router.get("/runs/{run_id}/messages/{idx}")
+def message(run_id: str, idx: int, s: Services = Depends(get_services)) -> dict[str, Any]:
+    entries = s.manager.timeline(run_id).entries
+    if not 0 <= idx < len(entries):
+        raise HTTPException(404, f"run {run_id} has no message {idx}")
+    return read_trace_record(s.runs.require(run_id).paths().trace, entries[idx])
+
+
+@router.get("/runs/{run_id}/timings")
+def timings(run_id: str, s: Services = Depends(get_services)) -> TimingProfile:
+    path = s.runs.require(run_id).paths().timings
+    if not path.is_file():
+        raise HTTPException(404, f"run {run_id} has no timing profile")
+    return parse_timings(path.read_text())
+
+
+@router.get("/runs/{run_id}/files/timings.json")
+def timings_file(run_id: str, s: Services = Depends(get_services)) -> FileResponse:
+    path = s.runs.require(run_id).paths().timings
+    if not path.is_file():
+        raise HTTPException(404, f"run {run_id} has no timing profile")
+    return FileResponse(path, media_type="application/json", filename=f"{run_id}-timings.json")

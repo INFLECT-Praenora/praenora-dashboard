@@ -1,0 +1,69 @@
+"""Index the message trace (`trace/messages.jsonl`) incrementally, by byte offsets."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from praenora_dashboard.runs.events import TraceIndexEntry
+
+
+class TraceReader:
+    """Reads complete lines appended since the last call; a partial last line waits."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.offset = 0
+        self.count = 0
+        self.malformed = 0
+
+    def read_new(self) -> list[TraceIndexEntry]:
+        try:
+            with self.path.open("rb") as fh:
+                fh.seek(self.offset)
+                data = fh.read()
+        except FileNotFoundError:
+            return []
+        end = data.rfind(b"\n")
+        if end < 0:
+            return []
+        entries: list[TraceIndexEntry] = []
+        pos = 0
+        for raw in data[: end + 1].split(b"\n")[:-1]:
+            length = len(raw) + 1
+            try:
+                record = json.loads(raw)
+                entry = index_entry(record, self.count, self.offset + pos, length)
+            except (ValueError, TypeError, AttributeError):
+                entry = None
+            pos += length
+            if entry is None:
+                self.malformed += 1
+                continue
+            entries.append(entry)
+            self.count += 1
+        self.offset += end + 1
+        return entries
+
+
+def index_entry(record: dict[str, Any], idx: int, offset: int, length: int) -> TraceIndexEntry:
+    envelope = record.get("envelope") or {}
+    return TraceIndexEntry(
+        idx=idx,
+        offset=offset,
+        length=length,
+        tick=record.get("tick"),
+        step=record.get("step"),
+        direction=record.get("direction"),
+        port=record.get("port"),
+        phase=record.get("phase"),
+        type=envelope.get("type") if isinstance(envelope, dict) else None,
+        source=envelope.get("source") if isinstance(envelope, dict) else None,
+    )
+
+
+def read_trace_record(path: Path, entry: TraceIndexEntry) -> dict[str, Any]:
+    with path.open("rb") as fh:
+        fh.seek(entry.offset)
+        return json.loads(fh.read(entry.length))

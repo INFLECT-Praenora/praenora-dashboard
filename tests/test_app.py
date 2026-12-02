@@ -1,0 +1,65 @@
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from praenora_dashboard.app import create_app
+from praenora_dashboard.config import Settings
+
+
+def make_client(tmp_path: Path, token: str | None = None) -> TestClient:
+    app = create_app(Settings(data_dir=tmp_path, token=token))
+    return TestClient(app, base_url="http://127.0.0.1")
+
+
+def test_health(tmp_path: Path) -> None:
+    with make_client(tmp_path) as client:
+        response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+def test_token_required(tmp_path: Path) -> None:
+    with make_client(tmp_path, token="s3cret") as client:
+        assert client.get("/api/health").status_code == 200
+        assert client.get("/api/info").status_code == 401
+        response = client.get("/api/info", headers={"Authorization": "Bearer s3cret"})
+    assert response.status_code == 200
+    assert response.json()["auth_required"] is True
+
+
+def test_foreign_host_headers_are_refused_without_a_token(tmp_path: Path) -> None:
+    # DNS rebinding: a page on attacker.example resolving to 127.0.0.1 must not reach the API
+    with make_client(tmp_path) as client:
+        assert client.get("/api/info", headers={"host": "attacker.example"}).status_code == 400
+        assert client.get("/api/info", headers={"host": "localhost:8765"}).status_code == 200
+    with make_client(tmp_path / "t", token="s3cret") as client:  # the token protects instead
+        assert client.get("/api/health", headers={"host": "dash.example"}).status_code == 200
+
+
+def test_runs_left_unfinished_by_a_previous_server_are_marked_lost(tmp_path: Path) -> None:
+    from praenora_dashboard.services import Services
+
+    services = Services.build(Settings(data_dir=tmp_path))
+    record = services.runs.create(name="r", config="c", state="running")
+    services.db.close()
+    services = Services.build(Settings(data_dir=tmp_path))
+    reloaded = services.runs.require(record.id)
+    services.db.close()
+    assert reloaded.state == "stopped"
+    assert reloaded.error is not None and reloaded.error["name"] == "LOST"
+
+
+def test_serve_refuses_a_public_address_without_a_token(tmp_path: Path, monkeypatch) -> None:
+    import uvicorn
+
+    from praenora_dashboard.cli import main
+
+    started: list[object] = []
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **k: started.append(k))
+    monkeypatch.delenv("PRAENORA_DASHBOARD_TOKEN", raising=False)
+    base = ["serve", "--host", "0.0.0.0", "--data-dir", str(tmp_path)]
+    assert main(base) == 2
+    assert started == []
+    assert main([*base, "--insecure"]) == 0
+    assert main([*base, "--token", "x" * 32]) == 0
+    assert len(started) == 2

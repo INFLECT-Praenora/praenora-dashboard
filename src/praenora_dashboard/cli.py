@@ -1,0 +1,66 @@
+"""Command line: `praenora-dashboard serve`."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from praenora_dashboard import __version__
+from praenora_dashboard.config import DEFAULT_HOST, DEFAULT_PORT, TOKEN_ENV, Settings
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="praenora-dashboard")
+    parser.add_argument("--version", action="version", version=__version__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    serve = sub.add_parser("serve", help="serve the dashboard")
+    serve.add_argument(
+        "--host", default=DEFAULT_HOST, help=f"bind address (default {DEFAULT_HOST})"
+    )
+    serve.add_argument("--port", type=int, default=DEFAULT_PORT)
+    serve.add_argument("--data-dir", type=Path, help="where runs, runtimes and the database live")
+    serve.add_argument("--token", help=f"require this bearer token (or set {TOKEN_ENV})")
+    serve.add_argument("--reload", action="store_true", help="reload on code changes (development)")
+    serve.add_argument(
+        "--allow-host",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="accept requests addressed to NAME (without a token, only loopback names are)",
+    )
+    serve.add_argument(
+        "--insecure",
+        action="store_true",
+        help="listen beyond loopback without a token (anyone who can connect can run programs)",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.command == "serve":
+        import uvicorn
+
+        from praenora_dashboard.app import create_app
+
+        settings = Settings.from_env(
+            host=args.host,
+            port=args.port,
+            data_dir=args.data_dir,
+            token=args.token,
+            allowed_hosts=args.allow_host,
+        )
+        if settings.host not in ("127.0.0.1", "::1", "localhost") and settings.token is None:
+            if not args.insecure:
+                print(
+                    f"praenora-dashboard: refusing to listen on {settings.host} without a token: "
+                    "whoever can connect could run programs on this machine. Set --token (or "
+                    f"{TOKEN_ENV}), or pass --insecure.",
+                    file=sys.stderr,
+                )
+                return 2
+            print("praenora-dashboard: warning: listening beyond loopback without a token")
+        print(f"praenora-dashboard: serving on http://{settings.host}:{settings.port}")
+        uvicorn.run(create_app(settings), host=settings.host, port=settings.port)
+    return 0

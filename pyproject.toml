@@ -29,9 +29,13 @@ dev = [
 requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
+# The built client is git-ignored: both the sdist and the wheel (which `uv build` makes from the
+# sdist) take it as an artifact. Build it first (`make package`).
+[tool.hatch.build]
+artifacts = ["src/praenora_dashboard/static/**"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/praenora_dashboard"]
-artifacts = ["src/praenora_dashboard/static/**"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -17,6 +17,8 @@ workflows, watching their telemetry live, and replaying finished runs.
   the last released version.
 - The server must never read or serve a file outside the registered roots (workspace roots,
   runtime roots, the data directory). Use `praenora_dashboard.paths.confine()`.
+- Releases, `v*` tags and release assets are made only by the Build workflow and by publishing
+  its drafts, never by hand ([Releasing](#releasing)).
 
 ## Commands
 
@@ -28,6 +30,7 @@ workflows, watching their telemetry live, and replaying finished runs.
 | Tests | `make test` (`uv run pytest`, `npm test`) |
 | Lint / types | `make lint` (ruff, pyright, eslint, tsc) |
 | Format | `make fmt` |
+| Packages | `make package` (client, then sdist and wheel into `dist/`) |
 
 Python 3.12 (pinned in `.python-version`), managed by uv. Node 22+ for the frontend.
 
@@ -52,6 +55,7 @@ frontend/src/
   panels/                        one file per panel; registry.ts lists them
   components/, inspect/, hooks/  charts, JSON tree, tables, data renderers, hooks
 compat/runtimes.toml             runtime versions and document formats the dashboard knows
+.github/workflows/build.yml      checks, packages and draft releases (see Releasing)
 scripts/capture_fixture.py       capture a sanitized fixture run from a real runtime
 tests/                           pytest; fixtures/ holds captured runs; fakes/ a fake CLI
 ```
@@ -91,6 +95,56 @@ tests/                           pytest; fixtures/ holds captured runs; fakes/ a
 2. Add the version and any new document format versions to `compat/runtimes.toml`.
 3. Run `uv run pytest`; parser and timeline tests run over every fixture. Fix the parsers (keep
    the old formats working) until they pass.
+
+## Releasing
+
+[`.github/workflows/build.yml`](.github/workflows/build.yml) ("Build") runs on every pull request
+to `main` and by hand on any branch (Actions → Build → Run workflow, or
+`gh workflow run build.yml --ref <branch>`; GitHub offers this once the workflow is on `main`).
+Its jobs, which are also its check names:
+
+- **Prepare** reads the version, `project.version` in `pyproject.toml` (`X.Y.Z`). With the input
+  `publish`, it stops unless the run is on `main` and the tag `v<version>` does not exist.
+- **Python (ubuntu-24.04)**, **Python (macos-15)**: `uv sync --locked`, ruff, pyright, pytest.
+- **Frontend**: `npm ci`, eslint, tsc, vitest.
+- **Package**: `make package`; checks that the wheel and the sdist carry the version and the built
+  client; installs the wheel alone into a new environment and serves it (`/api/info` reports the
+  version, `/` serves the client); keeps both packages and their `.sha256` files as the workflow
+  artifact `packages` for 7 days.
+- **Draft release**, with `publish` only, after every other job passed: checks the packages
+  against their checksums, writes notes (the runtime versions and formats of
+  `compat/runtimes.toml`, install steps) and creates the draft release `v<version>` of the built
+  commit with the packages: the release candidate. A draft is visible only to users with write
+  access and has no tag; publishing it creates the tag on that commit.
+
+The version is written in `pyproject.toml`, `src/praenora_dashboard/__init__.py`,
+`frontend/package.json`, `frontend/package-lock.json` and `uv.lock`; `tests/test_release.py`
+checks that they agree, and that each action in the workflows is pinned to a commit with its
+version in a comment (`uses: <owner>/<name>@<40 hex digits> # vX.Y.Z`) on a fixed runner label.
+
+**Release procedure.**
+
+1. In a pull request to `main`, raise the version: edit `pyproject.toml` and `__init__.py`, then
+   `uv lock` and, in `frontend/`, `npm version <X.Y.Z> --no-git-tag-version`. Each release
+   raises it, since `publish` stops when the tag of its version exists.
+2. Merge the pull request.
+3. Run the workflow with `publish` on `main`:
+   `gh workflow run build.yml --ref main -f publish=true`.
+4. Check the draft `v<version>`: two packages and two `.sha256` files whose names carry the
+   version. Download the wheel (`gh release download v<version> --pattern '*.whl*'`), check it
+   (`shasum -a 256 -c <wheel>.sha256`), install it (`uv tool install ./<wheel>`) and try it with a
+   runtime.
+5. Publish the release, after editing its notes if needed. A draft that should not be published is
+   deleted (`gh release delete v<version>`); having no tag, the workflow can draft the same version
+   again. A published release with a defect is replaced by a new version.
+
+**Repository settings** the procedure relies on: a ruleset on `main` that takes changes only
+through pull requests and can require the checks above (all but Draft release); a ruleset that
+lets only administrators create, move or delete `v*` tags (those who publish releases create
+one); immutable releases; and, if allowed actions are restricted, `actions/checkout`,
+`actions/setup-node`, `astral-sh/setup-uv`, `actions/upload-artifact` and
+`actions/download-artifact`. The workflow asks for `contents: read`, and the release job for
+`contents: write` itself.
 
 ## Conventions
 

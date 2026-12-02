@@ -1,0 +1,313 @@
+# Checks, tests and packages the dashboard, and drafts its releases (AGENTS.md#releasing).
+#
+# - On a pull request to main: lints and tests the server (Linux, macOS) and the client, builds the
+#   wheel and the sdist with the built client, installs the wheel and serves it, and keeps both
+#   packages with their checksums as a workflow artifact for 7 days.
+# - Run manually (Actions > Build > Run workflow, or gh workflow run build.yml --ref <branch>): the
+#   same, for the chosen branch. With the input publish, which only main accepts, it then creates a
+#   draft release v<version>, the release candidate, with the packages and their checksums; an
+#   administrator checks and publishes it, which creates the tag.
+#
+# The version is project.version in pyproject.toml; tests/test_release.py checks that every other
+# file naming it agrees, that each action is used on a line
+# "uses: <owner>/<name>@<commit of 40 hexadecimal digits> # v<version>", and that no runner label
+# is a moving one (-latest).
+
+name: Build
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Create a draft release v<version> with the packages (main only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  prepare:
+    name: Prepare
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the dashboard's version
+        id: version
+        run: |
+          version=$(python3 -c 'import tomllib
+          with open("pyproject.toml", "rb") as f:
+              print(tomllib.load(f)["project"]["version"])')
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::project.version in pyproject.toml is '$version', not X.Y.Z"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Dashboard version $version"
+      # The endpoint names exactly one tag (git/matching-refs/ would find v0.2.0-rc1 for v0.2.0):
+      # it answers 404 when there is none. It works with the job's token in a private repository.
+      - name: Check that a release can be made
+        if: env.PUBLISH == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Releases are made from main only, not from $GITHUB_REF"
+            exit 1
+          fi
+          status=0
+          answer=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" 2>&1) || status=$?
+          if [ "$status" -eq 0 ]; then
+            echo "::error::The tag v$VERSION exists already; raise the version" \
+                "(AGENTS.md#releasing)"
+            exit 1
+          elif ! grep -q 'HTTP 404' <<< "$answer"; then
+            echo "::error::Could not look for the tag v$VERSION (exit code $status): $answer"
+            exit 1
+          fi
+          echo "No tag v$VERSION yet"
+
+  python:
+    name: Python (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up uv
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - name: Install
+        run: uv sync --locked
+      - name: Lint
+        run: |
+          uv run ruff check src tests scripts
+          uv run ruff format --check src tests scripts
+      - name: Check types
+        run: uv run pyright
+      - name: Test
+        run: uv run pytest
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Check types
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+
+  package:
+    name: Package
+    needs: prepare
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Set up uv
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - name: Install the client's dependencies
+        working-directory: frontend
+        run: npm ci
+      # Builds the client into src/praenora_dashboard/static/, then the sdist and, from it, the
+      # wheel, both holding the client (pyproject.toml, [tool.hatch.build] artifacts).
+      - name: Build the packages
+        run: make package
+      - name: Check the packages
+        run: |
+          wheel="praenora_dashboard-$VERSION-py3-none-any.whl"
+          sdist="praenora_dashboard-$VERSION.tar.gz"
+          found=$(ls dist)
+          if [ ! -f "dist/$wheel" ] || [ ! -f "dist/$sdist" ] || [ "$(wc -l <<< "$found")" -ne 2 ]
+          then
+            echo "::error::dist/ holds $(tr '\n' ' ' <<< "$found"), not $sdist and $wheel"
+            exit 1
+          fi
+          files=$(unzip -Z1 "dist/$wheel")
+          if ! grep -qx 'praenora_dashboard/static/index.html' <<< "$files"; then
+            echo "::error::$wheel holds no built client (praenora_dashboard/static/index.html)"
+            exit 1
+          fi
+          files=$(tar -tzf "dist/$sdist")
+          if ! grep -qx "praenora_dashboard-$VERSION/src/praenora_dashboard/static/index.html" \
+              <<< "$files"; then
+            echo "::error::$sdist holds no built client (src/praenora_dashboard/static/index.html)"
+            exit 1
+          fi
+          echo "$wheel and $sdist hold the built client"
+      # Installs the wheel alone into a new environment, then serves it: the API answers with the
+      # version and / serves the client.
+      - name: Try the wheel
+        run: |
+          env="$RUNNER_TEMP/try"
+          uv venv --python 3.12 "$env"
+          uv pip install --python "$env/bin/python" \
+              "dist/praenora_dashboard-$VERSION-py3-none-any.whl"
+          reported=$("$env/bin/praenora-dashboard" --version)
+          if [ "$reported" != "$VERSION" ]; then
+            echo "::error::praenora-dashboard --version says '$reported', not $VERSION"
+            exit 1
+          fi
+          (cd "$RUNNER_TEMP" && "$env/bin/praenora-dashboard" serve --port 8765 \
+              --data-dir "$RUNNER_TEMP/data" > "$RUNNER_TEMP/serve.log" 2>&1) &
+          server=$!
+          trap 'kill "$server" 2> /dev/null || true; cat "$RUNNER_TEMP/serve.log"' EXIT
+          for _ in $(seq 30); do
+            curl -fsS http://127.0.0.1:8765/api/health > /dev/null 2>&1 && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8765/api/info | jq -e --arg v "$VERSION" '.version == $v'
+          page=$(curl -fsS http://127.0.0.1:8765/)
+          if ! grep -q '<div id="root">' <<< "$page"; then
+            echo "::error::/ does not serve the client's index.html"
+            exit 1
+          fi
+          echo "The installed wheel serves version $VERSION and its client"
+      - name: Write the checksums
+        working-directory: dist
+        run: |
+          for file in *; do
+            sha256sum "$file" > "$file.sha256"
+          done
+          cat ./*.sha256
+      - name: Upload the packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Draft release
+    needs: [prepare, python, frontend, package]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: dist
+      - name: Check the packages
+        working-directory: dist
+        run: |
+          shopt -s nullglob
+          packages=(*.whl *.tar.gz)
+          if [ "${#packages[@]}" -ne 2 ]; then
+            echo "::error::${#packages[@]} packages were downloaded, not 2"
+            exit 1
+          fi
+          for package in "${packages[@]}"; do
+            case "$package" in
+              "praenora_dashboard-$VERSION-"*.whl | "praenora_dashboard-$VERSION.tar.gz") ;;
+              *) echo "::error::$package is not of version $VERSION"; exit 1 ;;
+            esac
+            sha256sum -c "$package.sha256"
+          done
+      # The runtime versions are those of compat/runtimes.toml at the built commit.
+      - name: Write the release notes
+        run: |
+          python3 - > "$RUNNER_TEMP/notes.md" <<'EOF'
+          import os
+          import tomllib
+
+          version, sha = os.environ["VERSION"], os.environ["GITHUB_SHA"]
+          repo = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}"
+          wheel = f"praenora_dashboard-{version}-py3-none-any.whl"
+          with open("compat/runtimes.toml", "rb") as f:
+              compat = tomllib.load(f)
+          print(f"The Praenora dashboard, version {version}, built from {sha}.")
+          print()
+          print("| Praenora runtime | Support | Notes |")
+          print("|---|---|---|")
+          for runtime in compat["runtime"]:
+              notes = " ".join(runtime.get("notes", "").split()).replace("|", "\\|")
+              print(f"| {runtime['version']} | {runtime['status']} | {notes} |")
+          print()
+          formats = ", ".join(f"`{k}` {', '.join(v)}" for k, v in compat["formats"].items())
+          print(f"Document formats known: {formats}.")
+          print()
+          print(
+              f"The wheel holds the server and the built client; each package has a `.sha256` "
+              f"file beside it. Check and install the wheel, then serve "
+              f"([README]({repo}/blob/{sha}/README.md)):"
+          )
+          print()
+          print("```sh")
+          print(f"shasum -a 256 -c {wheel}.sha256")
+          print(f"uv tool install ./{wheel}")
+          print("praenora-dashboard serve")
+          print("```")
+          print()
+          print(
+              "This repository's files are under the MIT license. The built client bundles "
+              "third-party JavaScript libraries (`frontend/package.json`), each under its own "
+              "license."
+          )
+          EOF
+          cat "$RUNNER_TEMP/notes.md"
+      - name: Create the draft release
+        run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "::error::A release v$VERSION exists already (a draft has no tag)"
+            exit 1
+          fi
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" \
+              --title "praenora-dashboard $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
+              dist/*

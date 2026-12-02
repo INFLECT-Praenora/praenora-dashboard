@@ -1,4 +1,4 @@
-.PHONY: setup build serve dev-server dev-web test test-py test-web lint lint-py lint-web fmt
+.PHONY: setup build package serve dev-server dev-web test test-py test-web lint lint-py lint-web fmt
 
 setup:            ## install Python and frontend dependencies
 	uv sync
@@ -6,6 +6,10 @@ setup:            ## install Python and frontend dependencies
 
 build:            ## build the frontend into src/praenora_dashboard/static
 	cd frontend && npm run build
+
+package: build    ## build the wheel and the sdist, with the client, into dist/
+	rm -rf dist
+	uv build --out-dir dist
 
 serve: build      ## build the frontend and serve the dashboard
 	uv run praenora-dashboard serve

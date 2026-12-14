@@ -59,6 +59,20 @@ export interface Workspace {
   catalog_paths: string[];
 }
 
+export interface DirEntry {
+  name: string;
+  path: string;
+}
+
+/** A server folder and its subfolders, from `GET /api/fs/dirs`. */
+export interface DirListing {
+  path: string;
+  parent: string | null;
+  dirs: DirEntry[];
+  /** `path` relative to the requested base (with `/`), when it lies under it. */
+  relative: string | null;
+}
+
 export interface ConfigEntry {
   path: string;
   workflow?: { name?: string; version?: string } | null;

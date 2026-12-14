@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type WorkspaceBody } from "../api/client";
 import type { ConfigEntry, ErrorDoc, RunOverrides } from "../api/types";
+import { PathInput } from "../components/PathInput";
 import { useStore } from "../state/store";
 
 const lines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
@@ -24,23 +25,24 @@ function WorkspaceForm({ onDone }: { onDone: () => void }) {
       setError(e);
     }
   };
-  const field = (key: keyof typeof form, label: string, multi = false) => (
+  const set = (key: keyof typeof form) => (value: string) => setForm({ ...form, [key]: value });
+  const field = (key: keyof typeof form, label: string, kind: "text" | "path" | "paths" = "text") => (
     <label className="field">
       <span>{label}</span>
-      {multi ? (
-        <textarea rows={2} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+      {kind === "text" ? (
+        <input value={form[key]} onChange={(e) => set(key)(e.target.value)} />
       ) : (
-        <input value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+        <PathInput value={form[key]} onChange={set(key)} multi={kind === "paths"} base={kind === "paths" ? form.root : undefined} />
       )}
     </label>
   );
   return (
     <div className="card">
       {field("name", "Name")}
-      {field("root", "Root directory (workflow configurations)")}
-      {field("modules", "Module search paths, one per line (relative to the root or absolute)", true)}
-      {field("providers", "Provider search paths", true)}
-      {field("catalogs", "Catalog paths", true)}
+      {field("root", "Root directory (workflow configurations)", "path")}
+      {field("modules", "Module search paths, one per line (relative to the root or absolute)", "paths")}
+      {field("providers", "Provider search paths", "paths")}
+      {field("catalogs", "Catalog paths", "paths")}
       <div className="form-row">
         <button disabled={!form.name || !form.root} onClick={save}>Add workspace</button>
         <button onClick={onDone}>Cancel</button>

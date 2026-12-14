@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from praenora_dashboard import __version__
-from praenora_dashboard.api import attachments, layouts, runs, runtimes, stream, workspaces
+from praenora_dashboard.api import attachments, fs, layouts, runs, runtimes, stream, workspaces
 from praenora_dashboard.api.auth import require_token
 from praenora_dashboard.api.deps import install_error_handlers
 from praenora_dashboard.api.hosts import HostCheck, allowed_hosts
@@ -54,7 +54,7 @@ def create_app(settings: Settings) -> FastAPI:
             "auth_required": settings.token is not None,
         }
 
-    for module in (runtimes, workspaces, runs, layouts, attachments):
+    for module in (runtimes, workspaces, runs, layouts, attachments, fs):
         api.include_router(module.router)
     app.include_router(public)
     app.include_router(api)

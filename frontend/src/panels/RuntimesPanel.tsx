@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { ReleaseView } from "../api/types";
+import { PathInput } from "../components/PathInput";
 import { useStore } from "../state/store";
 
 export function RuntimesPanel() {
@@ -63,7 +64,7 @@ export function RuntimesPanel() {
 
       <h4>Register a local build</h4>
       <div className="form-row">
-        <input placeholder="build directory, install prefix or bin/praenora" value={path} onChange={(e) => setPath(e.target.value)} />
+        <PathInput placeholder="build directory, install prefix or bin/praenora" value={path} onChange={setPath} />
         <input placeholder="name (optional)" value={name} onChange={(e) => setName(e.target.value)} className="short" />
         <button disabled={!path || !!busy} onClick={() => act("add", () => api.addRuntime(path, name || undefined)).then(() => setPath(""))}>
           Register

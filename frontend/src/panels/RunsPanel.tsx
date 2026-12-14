@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { Attachment } from "../api/types";
+import { PathInput } from "../components/PathInput";
 import { STATE_COLOR } from "../components/theme";
 import { useStore } from "../state/store";
 
@@ -53,7 +54,7 @@ export function RunsPanel() {
       </table>
       <h4>Import a run</h4>
       <div className="form-row">
-        <input placeholder="a run directory (run.log, out/) or a runtime output directory" value={path} onChange={(e) => setPath(e.target.value)} />
+        <PathInput placeholder="a run directory (run.log, out/) or a runtime output directory" value={path} onChange={setPath} />
         <button disabled={!path} onClick={() => act(async () => { const r = await api.importRun(path); setPath(""); await selectRun(r.id); })}>
           Import
         </button>

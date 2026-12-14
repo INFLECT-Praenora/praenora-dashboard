@@ -16,7 +16,9 @@ workflows, watching their telemetry live, and replaying finished runs.
   from the version string: the runtime's `develop` branch (the next release in progress) reports
   the last released version.
 - The server must never read or serve a file outside the registered roots (workspace roots,
-  runtime roots, the data directory). Use `praenora_dashboard.paths.confine()`.
+  runtime roots, the data directory). Use `praenora_dashboard.paths.confine()`. The one exception
+  is folder browsing (`GET /api/fs/dirs`, `api/fs.py`): it lists the names of a folder's
+  subfolders, never file names or contents, and stays inside `allowed_roots` when those are set.
 - Releases, `v*` tags and release assets are made only by the Build workflow and by publishing
   its drafts, never by hand ([Releasing](#releasing)).
 
@@ -84,6 +86,13 @@ tests/                           pytest; fixtures/ holds captured runs; fakes/ a
   and the client's per-batch work. Malformed records are skipped and counted (`LiveRun.malformed`).
 - **Log attributes** are normalized: a leading `praenora.` is stripped from attribute keys
   (the `develop` runtime prefixes them; v0.2.0 does not).
+- **Path fields** (local build, run import, workspace root and search paths) are
+  `components/PathInput.tsx`: its "…" button opens `components/FolderPicker.tsx`, which browses
+  the server's folders through `GET /api/fs/dirs` (paths are the server's, wherever the browser
+  is). A multi-path field gets the chosen folder as a new line, relative to the workspace root
+  when it lies under it. A relative path without a root opens from the server's working
+  directory, as registering it would resolve it; with `allowed_roots`, links leading out of them
+  are not listed.
 - **The client** keeps a cursor over (tick, step) positions: live-follow, paused, or playing.
   Pause/step/scrub are client-side; the runtime itself cannot pause a live run.
 

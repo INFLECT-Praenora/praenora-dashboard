@@ -1,5 +1,5 @@
 // Typed client of the dashboard server's REST API and run stream.
-import type { Attachment, ConfigEntry, LogRecord, ReleaseView, RunOverrides, RunRecord, RuntimeEntry, StatusSnapshot, StreamMessage, Summary, TimingProfile, TraceEntry, TraceRecord, WorkflowGraph, Workspace } from "./types";
+import type { Attachment, ConfigEntry, DirListing, LogRecord, ReleaseView, RunOverrides, RunRecord, RuntimeEntry, StatusSnapshot, StreamMessage, Summary, TimingProfile, TraceEntry, TraceRecord, WorkflowGraph, Workspace } from "./types";
 
 const TOKEN_KEY = "praenora.token";
 
@@ -109,6 +109,9 @@ export const api = {
   message: (id: string, idx: number) => get<TraceRecord>(`/runs/${id}/messages/${idx}`),
   timings: (id: string) => get<TimingProfile>(`/runs/${id}/timings`),
   timingsFileUrl: (id: string) => url(`/runs/${id}/files/timings.json`),
+
+  dirs: (path?: string, base?: string, hidden = false) =>
+    get<DirListing>("/fs/dirs", { path: path || undefined, base: base || undefined, hidden }),
 
   layouts: () => get<Array<{ name: string; updated_at: string }>>("/layouts"),
   layout: (name: string) => get<{ name: string; layout: object }>(`/layouts/${encodeURIComponent(name)}`),

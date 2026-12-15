@@ -14,7 +14,7 @@ from praenora_dashboard.runs.ingest.logs import events_from_log, parse_log_line,
 from praenora_dashboard.runs.ingest.status import parse_status
 from praenora_dashboard.runs.ingest.timings import parse_timings
 from praenora_dashboard.runs.ingest.trace import TraceReader, read_trace_record
-from tests.conftest import FIXTURE_NAMES, FIXTURES
+from tests.conftest import FIXTURE_NAMES, FIXTURES, WITHOUT_TIMINGS
 
 
 def fixture_events(name: str) -> list:
@@ -74,7 +74,7 @@ def test_parse_status_fixture(name: str) -> None:
     assert snapshot.workflow.state == "completed"
     assert [s.step for s in snapshot.steps] == ["estimate", "predict"]
     assert snapshot.steps[0].invocations == 12
-    if name.startswith("develop"):
+    if name not in WITHOUT_TIMINGS:
         assert snapshot.workflow.timings is not None
         assert snapshot.workflow.timings["tick_steps_ns"] > 0
     else:

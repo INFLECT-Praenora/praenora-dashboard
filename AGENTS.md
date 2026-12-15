@@ -33,6 +33,7 @@ workflows, watching their telemetry live, and replaying finished runs.
 | Lint / types | `make lint` (ruff, pyright, eslint, tsc) |
 | Format | `make fmt` |
 | Packages | `make package` (client, then sdist and wheel into `dist/`) |
+| Container image | `make image` (packages, then `praenora-dashboard:dev` for linux/amd64); `make try-image` |
 
 Python 3.12 (pinned in `.python-version`), managed by uv. Node 22+ for the frontend.
 
@@ -57,8 +58,12 @@ frontend/src/
   panels/                        one file per panel; registry.ts lists them
   components/, inspect/, hooks/  charts, JSON tree, tables, data renderers, hooks
 compat/runtimes.toml             runtime versions and document formats the dashboard knows
-.github/workflows/build.yml      checks, packages and draft releases (see Releasing)
+                                 (the wheel carries it as praenora_dashboard/compat/runtimes.toml)
+Dockerfile, .dockerignore        the container image, built from the wheel (see Container image)
+.github/workflows/build.yml      checks, packages, the image and draft releases (see Releasing)
+.github/workflows/image.yml      tags a published release's image with its version
 scripts/capture_fixture.py       capture a sanitized fixture run from a real runtime
+scripts/try_image.py             try the image through its API, as CI does (`make try-image`)
 tests/                           pytest; fixtures/ holds captured runs; fakes/ a fake CLI
 ```
 
@@ -68,6 +73,13 @@ tests/                           pytest; fixtures/ holds captured runs; fakes/ a
   data directory) or local build/install directories. Each is probed for its versions, formats
   and capabilities (`trace_timings`, `control_api`, ...) and graded against
   `compat/runtimes.toml`.
+- **Examples.** From v0.3.0 each runtime archive has an examples archive beside it
+  (`praenora-examples-<version>-<platform>-<compiler>-<build>`), holding the example modules and
+  workflows below one directory named as the runtime archive. A release install with `examples`
+  unpacks it over the runtime (`runtimes/releases.py`); a runtime whose root holds
+  `share/praenora/examples/workflows` names it in `RuntimeEntry.examples`, and the Runtimes panel
+  offers it as a workspace, whose workflows that runtime runs without a module path. With
+  `allowed_roots`, paths under the data directory's `runtimes/` stay registrable for this.
 - **Workspaces** are directories of `kind: workflow-config` YAML files plus module, provider and
   catalog search paths. The workflow graph comes from `praenora graph --format json` and
   `praenora catalog show`.
@@ -96,6 +108,27 @@ tests/                           pytest; fixtures/ holds captured runs; fakes/ a
 - **The client** keeps a cursor over (tick, step) positions: live-follow, paused, or playing.
   Pause/step/scrub are client-side; the runtime itself cannot pause a live run.
 
+## Container image
+
+`Dockerfile` installs the wheel of `make package` (with the dependencies of `uv.lock`, checked
+against their hashes) into `python:3.12-slim-trixie`. The base images are pinned by digest
+(`tests/test_release.py` checks it); to move one, look up the tag's current digest (for example
+`docker buildx imagetools inspect python:3.12-slim-trixie`) and change the `FROM` line.
+
+- **linux/amd64 only**: the runtime's one Linux archive is `linux-x86_64`, and needs a glibc and a
+  libstdc++ at least as new as Ubuntu 24.04's (Debian 13 has them). Elsewhere it runs emulated.
+- **Serving**: the entry point is `tini -- praenora-dashboard serve --host 0.0.0.0 --port 8765
+  --data-dir /data --allow-root /workspaces`; `docker run` arguments are added to it. Listening
+  beyond loopback, the server needs `PRAENORA_DASHBOARD_TOKEN` or `--insecure`, as anywhere.
+  `tini` reaps what runs leave behind; the server runs as user `praenora` (uid 1000); `/data` is
+  a volume; the health check asks `/api/health` on port 8765.
+- **Runtimes are not in the image**: they are installed from the Runtimes panel into `/data`
+  (with their examples), as on any Linux host.
+- `make try-image` (`scripts/try_image.py`) tries an image as the **Container image** check does:
+  token refusal, version, client, compat table, unprivileged user, a runtime release installed
+  with its examples, the example workflow run to completion, and the health check. It needs
+  Docker and GitHub (`GITHUB_TOKEN` lifts the rate limit).
+
 ## Supporting a new runtime version
 
 1. Build or install it, then capture a fixture:
@@ -119,13 +152,21 @@ Its jobs, which are also its check names:
 - **Frontend**: `npm ci`, eslint, tsc, vitest.
 - **Package**: `make package`; checks that the wheel and the sdist carry the version and the built
   client; installs the wheel alone into a new environment and serves it (`/api/info` reports the
-  version, `/` serves the client); keeps both packages and their `.sha256` files as the workflow
-  artifact `packages` for 7 days.
+  version, `/api/compat` the runtimes, `/` serves the client); keeps both packages and their
+  `.sha256` files as the workflow artifact `packages` for 7 days.
+- **Container image**: builds the image from that wheel and tries it (`scripts/try_image.py`,
+  [Container image](#container-image)); with `publish`, keeps it as the artifact `image` for a day.
 - **Draft release**, with `publish` only, after every other job passed: checks the packages
-  against their checksums, writes notes (the runtime versions and formats of
-  `compat/runtimes.toml`, install steps) and creates the draft release `v<version>` of the built
-  commit with the packages: the release candidate. A draft is visible only to users with write
-  access and has no tag; publishing it creates the tag on that commit.
+  against their checksums, pushes the image as `ghcr.io/<repository>:sha-<commit>` (the candidate
+  image), writes notes (the runtime versions and formats of `compat/runtimes.toml`, install steps,
+  the image's digest) and creates the draft release `v<version>` of the built commit with the
+  packages: the release candidate. A draft is visible only to users with write access and has no
+  tag; publishing it creates the tag on that commit.
+
+[`.github/workflows/image.yml`](.github/workflows/image.yml) ("Image") runs when a release is
+published: it checks that the candidate image of the tagged commit is labelled with the version,
+then gives that same image (the same digest) the names `<version>`, `<major>.<minor>` and, when the
+release is the repository's latest, `latest`.
 
 The version is written in `pyproject.toml`, `src/praenora_dashboard/__init__.py`,
 `frontend/package.json`, `frontend/package-lock.json` and `uv.lock`; `tests/test_release.py`
@@ -143,18 +184,25 @@ version in a comment (`uses: <owner>/<name>@<40 hex digits> # vX.Y.Z`) on a fixe
 4. Check the draft `v<version>`: two packages and two `.sha256` files whose names carry the
    version. Download the wheel (`gh release download v<version> --pattern '*.whl*'`), check it
    (`shasum -a 256 -c <wheel>.sha256`), install it (`uv tool install ./<wheel>`) and try it with a
-   runtime.
-5. Publish the release, after editing its notes if needed. A draft that should not be published is
-   deleted (`gh release delete v<version>`); having no tag, the workflow can draft the same version
-   again. A published release with a defect is replaced by a new version.
+   runtime. Try the candidate image named in the notes
+   (`make try-image IMAGE=ghcr.io/<repository>:sha-<commit>`, or `docker run` it).
+5. Publish the release, after editing its notes if needed, and check that the Image workflow
+   tagged the image `<version>`. A draft that should not be published is deleted
+   (`gh release delete v<version>`); having no tag, the workflow can draft the same version again
+   (its candidate image is pushed again under the same name). A published release with a defect is
+   replaced by a new version.
 
 **Repository settings** the procedure relies on: a ruleset on `main` that takes changes only
 through pull requests and can require the checks above (all but Draft release); a ruleset that
 lets only administrators create, move or delete `v*` tags (those who publish releases create
 one); immutable releases; and, if allowed actions are restricted, `actions/checkout`,
 `actions/setup-node`, `astral-sh/setup-uv`, `actions/upload-artifact` and
-`actions/download-artifact`. The workflow asks for `contents: read`, and the release job for
-`contents: write` itself.
+`actions/download-artifact` (the image is built and pushed with the runner's own `docker`). The
+workflows ask for `contents: read`; the release job asks for `contents: write` and
+`packages: write`, and the Image workflow for `packages: write`. The organization must let
+repositories' workflows create packages: the first push creates the package
+`ghcr.io/<repository>`, private and linked to the repository (by the image's
+`org.opencontainers.image.source` label). Make it public once, in the package's settings.
 
 ## Conventions
 

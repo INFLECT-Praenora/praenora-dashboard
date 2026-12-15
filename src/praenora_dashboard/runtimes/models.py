@@ -50,6 +50,8 @@ class RuntimeEntry(BaseModel):
     error: str | None = None
     probed_at: str | None = None
     binary_mtime: float | None = None
+    examples: str | None = None
+    """The example workflows installed with the runtime (its examples archive), if any."""
 
     @property
     def label(self) -> str:

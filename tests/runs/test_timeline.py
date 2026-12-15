@@ -11,7 +11,7 @@ from praenora_dashboard.runs.events import (
 )
 from praenora_dashboard.runs.models import RunPaths
 from praenora_dashboard.runs.timeline import RunTimeline, infer_active, load_run_timeline
-from tests.conftest import FIXTURE_NAMES, FIXTURES
+from tests.conftest import FIXTURE_NAMES, FIXTURES, WITHOUT_TIMINGS
 
 SCHEDULE = ["estimate", "predict"]
 
@@ -58,7 +58,7 @@ def test_timeline_from_fixture(name: str) -> None:
     assert summary["message_count"] == len(
         (FIXTURES / name / "out" / "trace" / "messages.jsonl").read_text().splitlines()
     )
-    assert summary["has_timings"] is name.startswith("develop")
+    assert summary["has_timings"] is (name not in WITHOUT_TIMINGS)
     assert summary["active"]["phase"] == "finished"
     assert summary["status"]["workflow"]["ticks_completed"] == 12
 

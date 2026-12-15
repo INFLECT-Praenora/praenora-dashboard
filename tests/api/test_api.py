@@ -6,7 +6,9 @@ from fastapi.testclient import TestClient
 
 from praenora_dashboard.app import create_app
 from praenora_dashboard.config import Settings
+from praenora_dashboard.runtimes.releases import host_platform
 from tests.conftest import FIXTURES
+from tests.fakes.releases import fake_github, release_doc, tar_xz, with_checksums
 
 WS = Path(__file__).parents[1] / "fixtures" / "workspaces" / "estimate-predict"
 
@@ -148,6 +150,37 @@ def test_allowed_roots_confine_registration(tmp_path: Path, fake_runtime) -> Non
         assert c.post("/api/runtimes", json={"path": str(binary)}).status_code == 403
         assert c.post("/api/workspaces", json={"name": "x", "root": str(WS)}).status_code == 403
         assert c.post("/api/runs/import", json={"path": str(FIXTURES)}).status_code == 403
+
+
+def test_a_release_installed_with_its_examples_offers_them_as_a_workspace(tmp_path: Path) -> None:
+    top = f"praenora-runtime-0.3.0-{host_platform()}-cc1-release"
+    examples = f"praenora-examples-0.3.0-{host_platform()}-cc1-release.tar.xz"
+    workflow = "estimate-predict/workflow.yaml"
+    files = with_checksums({
+        f"{top}.tar.xz": tar_xz({f"{top}/bin/praenora": b"#!/bin/sh\nexit 1\n"}),
+        examples: tar_xz({
+            f"{top}/share/praenora/examples/workflows/{workflow}": b"kind: workflow-config\n",
+        }),
+    })  # fmt: skip
+    allowed = tmp_path / "workspaces"  # registration is confined, but not to the data directory
+    allowed.mkdir()
+    settings = Settings(data_dir=tmp_path / "data", allowed_roots=[allowed])
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as c:
+        c.app.state.services.releases = fake_github([release_doc("0.3.0", list(files))], files)  # pyright: ignore[reportAttributeAccessIssue]
+        (listed,) = c.get("/api/releases").json()["releases"]
+        assert listed["examples"] == {"name": examples, "size": 10}
+        plain = c.post("/api/releases/0.3.0/install")
+        assert plain.status_code == 201, plain.text
+        assert plain.json()["examples"] is None
+        installed = c.post("/api/releases/0.3.0/install", params={"examples": True})
+        assert installed.status_code == 201, installed.text
+        root = installed.json()["examples"]
+        assert root.endswith("share/praenora/examples/workflows")
+        ws = c.post("/api/workspaces", json={"name": "examples", "root": root})
+        assert ws.status_code == 201, ws.text
+        configs = c.get(f"/api/workspaces/{ws.json()['id']}/configs").json()
+        assert [config["path"] for config in configs] == [workflow]
+        assert c.post("/api/workspaces", json={"name": "x", "root": str(WS)}).status_code == 403
 
 
 def test_attachments_validate_the_address_and_report_unreachable_servers(client):

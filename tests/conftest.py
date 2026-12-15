@@ -9,6 +9,8 @@ from tests.fakes.runtime import make_fake_runtime
 
 FIXTURES = Path(__file__).parent / "fixtures" / "runs"
 FIXTURE_NAMES = sorted(p.name for p in FIXTURES.iterdir() if p.is_dir())
+# Fixtures of runtimes made before status timings and the timing profile (v0.2.0).
+WITHOUT_TIMINGS = frozenset({"v0.2.0-estimate-predict"})
 
 
 @pytest.fixture

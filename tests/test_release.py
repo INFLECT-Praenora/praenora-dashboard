@@ -10,9 +10,11 @@ from pathlib import Path
 import yaml
 
 from praenora_dashboard import __version__
+from praenora_dashboard.runtimes import compat
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = ROOT / ".github" / "workflows"
+DOCKERFILE = ROOT / "Dockerfile"
 SEMVER = re.compile(r"\d+\.\d+\.\d+")
 
 
@@ -55,6 +57,15 @@ def test_packages_carry_the_built_client() -> None:
     assert "src/praenora_dashboard/static/**" in hatch.get("artifacts", [])
 
 
+def test_the_wheel_carries_the_compat_table() -> None:
+    # Installed, the package has no repository around it: the wheel puts compat/runtimes.toml
+    # where the server looks first.
+    wheel = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["hatch"]["build"]
+    wheel = wheel["targets"]["wheel"]
+    packaged = compat.PACKAGED_FILE.relative_to(ROOT / "src").as_posix()
+    assert wheel.get("force-include", {}).get("compat/runtimes.toml") == packaged
+
+
 def test_build_workflow_exists() -> None:
     assert (WORKFLOWS / "build.yml").is_file()
 
@@ -83,3 +94,16 @@ def test_runners_are_fixed_images() -> None:
                 labels.append(runs_on)
     assert labels
     assert [label for label in labels if not fixed.fullmatch(label)] == []
+
+
+def test_container_images_are_pinned_to_digests() -> None:
+    pinned = re.compile(r"FROM [\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}( AS [\w-]+)?")
+    lines = [line for line in DOCKERFILE.read_text().splitlines() if line.startswith("FROM ")]
+    assert lines
+    assert [line for line in lines if not pinned.fullmatch(line)] == []
+
+
+def test_container_runs_the_pinned_python() -> None:
+    python = (ROOT / ".python-version").read_text().strip()
+    lines = [line for line in DOCKERFILE.read_text().splitlines() if line.startswith("FROM ")]
+    assert lines[-1].startswith(f"FROM python:{python}-slim-")

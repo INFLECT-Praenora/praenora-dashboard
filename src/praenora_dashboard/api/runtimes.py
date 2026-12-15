@@ -78,12 +78,16 @@ async def list_releases(
     out = []
     for release in await _releases(s, refresh):
         asset = release.pick(platform)
+        examples = release.examples_for(asset) if asset else None
         out.append(
             {
                 "version": release.version,
                 "published_at": release.published_at,
                 "prerelease": release.prerelease,
                 "asset": None if asset is None else {"name": asset.name, "size": asset.size},
+                "examples": None
+                if examples is None
+                else {"name": examples.name, "size": examples.size},
                 "installed": release.version in installed,
             }
         )
@@ -91,11 +95,19 @@ async def list_releases(
 
 
 @router.post("/releases/{version}/install", status_code=201)
-async def install(version: str, s: Services = Depends(get_services)) -> dict[str, Any]:
+async def install(
+    version: str, examples: bool = False, s: Services = Depends(get_services)
+) -> dict[str, Any]:
+    """Install a release's runtime archive for this host, and with `examples` its examples
+    archive too (installing again replaces the installation)."""
     platform = host_platform()
     release = next((r for r in await _releases(s) if r.version == version), None)
     asset = release.pick(platform) if release else None
-    if asset is None:
+    if release is None or asset is None:
         raise HTTPException(404, f"no release {version} for {platform}")
-    root = await install_release(s.releases, asset, s.settings.runtimes_dir / "releases")
+    extra = release.examples_for(asset) if examples else None
+    if examples and extra is None:
+        raise HTTPException(404, f"release {version} has no examples archive for {platform}")
+    dest = s.settings.runtimes_dir / "releases"
+    root = await install_release(s.releases, asset, dest, extra)
     return view(await s.runtimes.add_release(version, root, platform))

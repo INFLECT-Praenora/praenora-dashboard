@@ -1,4 +1,9 @@
-"""Released runtime archives on GitHub: list, download, verify, unpack."""
+"""Released runtime archives on GitHub: list, download, verify, unpack.
+
+Since v0.3.0 each runtime archive has an examples archive beside it, of the same platform, compiler
+and build type, holding the example modules and workflows below one directory named as the runtime
+archive: unpacked over the runtime, it adds them to that installation.
+"""
 
 from __future__ import annotations
 
@@ -16,7 +21,7 @@ from pathlib import Path
 import httpx
 
 ARCHIVE_RE = re.compile(
-    r"^praenora-runtime-(?P<version>[^-]+)-(?P<platform>(?:macos|linux|windows)-[a-z0-9_]+)"
+    r"^praenora-(?P<kind>runtime|examples)-(?P<version>[^-]+)-(?P<platform>(?:macos|linux|windows)-[a-z0-9_]+)"
     r"-(?P<compiler>[a-z0-9]+)-(?P<build>release|debug)\.(?P<ext>tar\.xz|zip)$"
 )
 
@@ -43,6 +48,7 @@ class ReleaseAsset:
     url: str
     sha256_url: str | None
     size: int = 0
+    kind: str = "runtime"  # or "examples"
 
 
 @dataclass
@@ -53,8 +59,17 @@ class Release:
     assets: list[ReleaseAsset] = field(default_factory=list)
 
     def pick(self, platform: str, build_type: str = "release") -> ReleaseAsset | None:
+        """The runtime archive for `platform`."""
         for asset in self.assets:
-            if asset.platform == platform and asset.build_type == build_type:
+            if (asset.kind, asset.platform, asset.build_type) == ("runtime", platform, build_type):
+                return asset
+        return None
+
+    def examples_for(self, runtime: ReleaseAsset) -> ReleaseAsset | None:
+        """The examples archive made with `runtime`, if the release has one."""
+        build = ("examples", runtime.platform, runtime.compiler, runtime.build_type)
+        for asset in self.assets:
+            if (asset.kind, asset.platform, asset.compiler, asset.build_type) == build:
                 return asset
         return None
 
@@ -110,6 +125,7 @@ class ReleaseClient:
                         url=asset["browser_download_url"],
                         sha256_url=sha["browser_download_url"] if sha else None,
                         size=int(asset.get("size", 0)),
+                        kind=match["kind"],
                     )
                 )
             releases.append(release)
@@ -137,33 +153,57 @@ def _extract(archive: Path, dest: Path) -> None:
             raise ReleaseError(f"the archive holds an unsafe member: {exc}") from exc
 
 
-async def install_release(client: ReleaseClient, asset: ReleaseAsset, dest_root: Path) -> Path:
-    """Download, verify and unpack `asset` under `dest_root/<version>/<platform>/`."""
+async def _download(http: httpx.AsyncClient, asset: ReleaseAsset, dest: Path) -> Path:
+    """Download `asset` into `dest` and check it against its `.sha256` file."""
     if asset.sha256_url is None:
         raise ReleaseError(f"{asset.name} has no .sha256 file to verify it with")
+    archive = dest / asset.name
+    digest = hashlib.sha256()
+    async with http.stream("GET", asset.url) as response:
+        if response.status_code != 200:
+            raise ReleaseError(f"download of {asset.name}: HTTP {response.status_code}")
+        with archive.open("wb") as fh:
+            async for chunk in response.aiter_bytes():
+                digest.update(chunk)
+                fh.write(chunk)
+    sha_response = await http.get(asset.sha256_url)
+    if sha_response.status_code != 200:
+        raise ReleaseError(f"download of {asset.name}.sha256: HTTP {sha_response.status_code}")
+    expected = sha_response.text.split()[0].lower() if sha_response.text.split() else ""
+    if digest.hexdigest() != expected:
+        raise ReleaseError(f"{asset.name}: sha256 mismatch (expected {expected[:16]}...)")
+    return archive
+
+
+def _merge_examples(archive: Path, top: Path, scratch: Path) -> None:
+    """Unpack an examples archive over the unpacked runtime `top`, whose name it must hold."""
+    _extract(archive, scratch)
+    if [entry.name for entry in scratch.iterdir()] != [top.name]:
+        raise ReleaseError(f"{archive.name} does not hold one directory {top.name}")
+    shutil.copytree(scratch / top.name, top, symlinks=True, dirs_exist_ok=True)
+
+
+async def install_release(
+    client: ReleaseClient,
+    asset: ReleaseAsset,
+    dest_root: Path,
+    examples: ReleaseAsset | None = None,
+) -> Path:
+    """Download, verify and unpack `asset` under `dest_root/<version>/<platform>/`, with
+    `examples` (its examples archive) unpacked over it when given. Nothing is installed unless
+    every archive is verified and unpacked."""
     dest_root.mkdir(parents=True, exist_ok=True)
     target = dest_root / asset.version / asset.platform
     with tempfile.TemporaryDirectory(dir=dest_root) as tmp:
-        archive = Path(tmp) / asset.name
-        digest = hashlib.sha256()
         async with client.client() as http:
-            async with http.stream("GET", asset.url) as response:
-                if response.status_code != 200:
-                    raise ReleaseError(f"download of {asset.name}: HTTP {response.status_code}")
-                with archive.open("wb") as fh:
-                    async for chunk in response.aiter_bytes():
-                        digest.update(chunk)
-                        fh.write(chunk)
-            sha_response = await http.get(asset.sha256_url)
-        if sha_response.status_code != 200:
-            raise ReleaseError(f"download of {asset.name}.sha256: HTTP {sha_response.status_code}")
-        expected = sha_response.text.split()[0].lower() if sha_response.text.split() else ""
-        if digest.hexdigest() != expected:
-            raise ReleaseError(f"{asset.name}: sha256 mismatch (expected {expected[:16]}...)")
+            archive = await _download(http, asset, Path(tmp))
+            extra = None if examples is None else await _download(http, examples, Path(tmp))
         unpacked = Path(tmp) / "unpacked"
         await asyncio.to_thread(_extract, archive, unpacked)
         entries = list(unpacked.iterdir())
         top = entries[0] if len(entries) == 1 and entries[0].is_dir() else unpacked
+        if extra is not None:
+            await asyncio.to_thread(_merge_examples, extra, top, Path(tmp) / "examples")
         if target.exists():
             shutil.rmtree(target)
         target.parent.mkdir(parents=True, exist_ok=True)

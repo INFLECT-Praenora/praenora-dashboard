@@ -26,6 +26,13 @@ fixtures = ["v0.2.0-estimate-predict"]
 notes = "First release. CLI only: status file, JSON logs, message trace."
 
 [[runtime]]
+version = "0.3.0"
+status = "supported"
+fixtures = ["v0.3.0-estimate-predict"]
+notes = """Adds praenora.-prefixed log attributes, status timings, the timing profile and the control \
+API (praenora serve, run --listen). Each archive has an examples archive beside it."""
+
+[[runtime]]
 version = "0.2.0+develop"
 status = "supported"
 fixtures = ["develop-estimate-predict"]

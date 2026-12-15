@@ -15,6 +15,7 @@ from praenora_dashboard.runtimes.models import GitInfo, RuntimeEntry
 from praenora_dashboard.runtimes.probe import ProbeError, probe_runtime
 
 COLLECTION = "runtimes"
+EXAMPLES = Path("share", "praenora", "examples", "workflows")  # under the root, from v0.3.0
 
 
 class RuntimeNotFound(LookupError):
@@ -127,6 +128,8 @@ class RuntimeRegistry:
     async def _probe(self, entry: RuntimeEntry) -> RuntimeEntry:
         binary = Path(entry.binary)
         entry.probed_at = now()
+        examples = Path(entry.root) / EXAMPLES
+        entry.examples = str(examples) if examples.is_dir() else None
         if not binary.is_file():
             entry.status, entry.error = "missing", f"{binary} does not exist"
             return entry

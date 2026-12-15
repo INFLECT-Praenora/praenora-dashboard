@@ -1,19 +1,21 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
-import type { ReleaseView } from "../api/types";
+import type { ReleaseView, RuntimeEntry } from "../api/types";
 import { PathInput } from "../components/PathInput";
 import { useStore } from "../state/store";
 
 export function RuntimesPanel() {
-  const { runtimes, refreshRuntimes, setError } = useStore();
+  const { runtimes, workspaces, refreshRuntimes, refreshWorkspaces, setError } = useStore();
   const [path, setPath] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [releases, setReleases] = useState<{ platform: string; releases: ReleaseView[] } | null>(null);
+  const [withExamples, setWithExamples] = useState(true);
 
   useEffect(() => {
     void refreshRuntimes();
-  }, [refreshRuntimes]);
+    void refreshWorkspaces();
+  }, [refreshRuntimes, refreshWorkspaces]);
 
   const act = async (label: string, fn: () => Promise<unknown>) => {
     setBusy(label);
@@ -26,6 +28,12 @@ export function RuntimesPanel() {
       setBusy(null);
     }
   };
+
+  const addExamples = (r: RuntimeEntry, root: string) =>
+    act("examples", async () => {
+      await api.createWorkspace({ name: `${r.name} examples`, root, module_paths: [], provider_paths: [], catalog_paths: [] });
+      await refreshWorkspaces();
+    });
 
   return (
     <div className="panel scroll">
@@ -48,6 +56,11 @@ export function RuntimesPanel() {
                     .map(([k]) => <span key={k} className="chip">{k}</span>)}
               </td>
               <td className="actions">
+                {r.examples && !workspaces.some((w) => w.root === r.examples) && (
+                  <button disabled={!!busy} title={r.examples} onClick={() => void addExamples(r, r.examples!)}>
+                    Add examples workspace
+                  </button>
+                )}
                 <button disabled={!!busy} onClick={() => act("refresh", () => api.refreshRuntime(r.id))}>Re-probe</button>
                 <button disabled={!!busy} onClick={() => act("remove", () => api.removeRuntime(r.id))}>Remove</button>
               </td>
@@ -75,22 +88,26 @@ export function RuntimesPanel() {
         Releases{" "}
         <button disabled={!!busy} onClick={() => act("releases", async () => setReleases(await api.releases(true)))}>
           {releases ? "Refresh" : "Check GitHub"}
-        </button>
+        </button>{" "}
+        <label className="muted" title="Install a release's example modules and workflows with its runtime (from v0.3.0)">
+          <input type="checkbox" checked={withExamples} onChange={(e) => setWithExamples(e.target.checked)} /> with examples
+        </label>
       </h4>
       {releases && (
         <table className="data">
-          <thead><tr><th>Version</th><th>Published</th><th>Archive ({releases.platform})</th><th /></tr></thead>
+          <thead><tr><th>Version</th><th>Published</th><th>Archive ({releases.platform})</th><th>Examples</th><th /></tr></thead>
           <tbody>
             {releases.releases.map((r) => (
               <tr key={r.version}>
                 <td>{r.version}{r.prerelease && " (pre-release)"}</td>
                 <td>{r.published_at?.slice(0, 10)}</td>
                 <td>{r.asset ? `${r.asset.name} (${(r.asset.size / 1e6).toFixed(1)} MB)` : "none for this platform"}</td>
+                <td>{r.examples ? `${r.examples.name} (${(r.examples.size / 1e6).toFixed(1)} MB)` : <span className="muted">none</span>}</td>
                 <td>
                   {r.installed ? (
                     <span className="muted">installed</span>
                   ) : (
-                    <button disabled={!r.asset || !!busy} onClick={() => act("install", () => api.installRelease(r.version))}>
+                    <button disabled={!r.asset || !!busy} onClick={() => act("install", () => api.installRelease(r.version, withExamples && !!r.examples))}>
                       {busy === "install" ? "Installing…" : "Install"}
                     </button>
                   )}

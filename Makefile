@@ -1,4 +1,9 @@
-.PHONY: setup build package serve dev-server dev-web test test-py test-web lint lint-py lint-web fmt
+.PHONY: setup build package image try-image serve dev-server dev-web test test-py test-web lint \
+	lint-py lint-web fmt
+
+IMAGE ?= praenora-dashboard:dev
+VERSION = $(shell uv run --no-sync python -c \
+	'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
 
 setup:            ## install Python and frontend dependencies
 	uv sync
@@ -10,6 +15,13 @@ build:            ## build the frontend into src/praenora_dashboard/static
 package: build    ## build the wheel and the sdist, with the client, into dist/
 	rm -rf dist
 	uv build --out-dir dist
+
+image: package    ## build the container image $(IMAGE) (linux/amd64) from the wheel
+	docker build --platform linux/amd64 --build-arg VERSION=$(VERSION) \
+		--build-arg REVISION=$$(git rev-parse HEAD) --tag $(IMAGE) .
+
+try-image:        ## try $(IMAGE): serve it, install a runtime with its examples, run an example
+	python3 scripts/try_image.py --image $(IMAGE)
 
 serve: build      ## build the frontend and serve the dashboard
 	uv run praenora-dashboard serve

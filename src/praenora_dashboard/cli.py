@@ -30,6 +30,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="accept requests addressed to NAME (without a token, only loopback names are)",
     )
     serve.add_argument(
+        "--allow-root",
+        action="append",
+        default=[],
+        type=Path,
+        metavar="DIR",
+        help="register runtimes, workspaces and imports only under DIR (repeatable; default: any)",
+    )
+    serve.add_argument(
         "--insecure",
         action="store_true",
         help="listen beyond loopback without a token (anyone who can connect can run programs)",
@@ -50,6 +58,7 @@ def main(argv: list[str] | None = None) -> int:
             data_dir=args.data_dir,
             token=args.token,
             allowed_hosts=args.allow_host,
+            allowed_roots=args.allow_root,
         )
         if settings.host not in ("127.0.0.1", "::1", "localhost") and settings.token is None:
             if not args.insecure:

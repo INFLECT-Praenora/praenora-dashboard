@@ -63,3 +63,17 @@ def test_serve_refuses_a_public_address_without_a_token(tmp_path: Path, monkeypa
     assert main([*base, "--insecure"]) == 0
     assert main([*base, "--token", "x" * 32]) == 0
     assert len(started) == 2
+
+
+def test_serve_takes_allowed_roots(tmp_path: Path, monkeypatch) -> None:
+    import uvicorn
+
+    from praenora_dashboard.cli import main
+
+    apps: list[object] = []
+    monkeypatch.setattr(uvicorn, "run", lambda app, **k: apps.append(app))
+    a, b = tmp_path / "a", tmp_path / "b"
+    assert main(["serve", "--data-dir", str(tmp_path), "--allow-root", str(a),
+                 "--allow-root", str(b)]) == 0  # fmt: skip
+    (app,) = apps
+    assert app.state.settings.allowed_roots == [a, b]  # pyright: ignore[reportAttributeAccessIssue]

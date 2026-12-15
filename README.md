@@ -20,7 +20,8 @@ make serve            # http://127.0.0.1:8765
 
 Then, in the dashboard: add a runtime (install a release, or register a local build directory),
 add a workspace (a directory of workflow configurations and the module search paths they need),
-pick a configuration and launch it. Runs on a runtime's own control-API server (`praenora serve`,
+pick a configuration and launch it. A release from v0.3.0 can be installed *with examples*: the
+Runtimes panel then offers its example workflows as a workspace (*Add examples workspace*). Runs on a runtime's own control-API server (`praenora serve`,
 `praenora run --listen`) can be followed too: *Runs → Attach to a runtime server*.
 
 The panels (drag their tabs to rearrange; *Layout* saves, loads, exports and resets arrangements):
@@ -41,5 +42,37 @@ paused and stepped back through while it keeps running; *live* returns to follow
 `--token`, `--allow-host`). Without a token the server answers only requests addressed to a
 loopback name (or one given with `--allow-host`), and it refuses to listen beyond loopback unless
 `--insecure` is given: whoever can reach it can run programs on the machine.
+
+## Container image
+
+The image `ghcr.io/inflect-praenora/praenora-dashboard` (linux/amd64) serves the dashboard on port
+8765, keeps its runtimes, runs and database in the volume `/data`, and registers workspaces only
+under `/workspaces`, where you mount them. Listening beyond the container's loopback, it needs a
+token, which the browser asks for once:
+
+```sh
+docker run --rm -p 127.0.0.1:8765:8765 -v praenora-data:/data \
+  -v ~/my-workflows:/workspaces/my-workflows:ro \
+  -e PRAENORA_DASHBOARD_TOKEN=$(openssl rand -hex 16) \
+  ghcr.io/inflect-praenora/praenora-dashboard:<version>
+```
+
+Arguments after the image are added to `serve`'s: `--insecure` instead of the token, when only
+this machine can reach the port (`-p 127.0.0.1:…`). Built from a checkout: `make image`, then
+`make try-image` checks it.
+
+Differences from a local install:
+
+- **Paths are the container's**: the folder picker and path fields show `/workspaces/...` and
+  `/data`; only what you mount is there.
+- **Runtimes are Linux x86_64 releases**, installed from the Runtimes panel into `/data`: a local
+  macOS or Windows build of the runtime cannot be registered.
+- **A runtime server on the host** (*Attach*) is at `http://host.docker.internal:<port>` (Docker
+  Desktop) or, on Linux, reachable with `--network host`.
+- **Files**: the server runs as uid 1000; on Linux, give `--user $(id -u):$(id -g)` to write
+  into bind mounts as yourself. Without `-v …:/data`, runtimes and runs go with the container.
+- **Speed**: native on x86_64 Linux; slower on Docker Desktop's bind mounts; emulated, and much
+  slower, on Apple silicon or other ARM machines, where the wheel and the runtime's native
+  archive are the better choice.
 
 See [AGENTS.md](AGENTS.md) for development.

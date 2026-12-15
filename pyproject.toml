@@ -37,6 +37,10 @@ artifacts = ["src/praenora_dashboard/static/**"]
 [tool.hatch.build.targets.wheel]
 packages = ["src/praenora_dashboard"]
 
+# The runtime versions and formats the server grades runtimes against (runtimes/compat.py).
+[tool.hatch.build.targets.wheel.force-include]
+"compat/runtimes.toml" = "praenora_dashboard/compat/runtimes.toml"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"

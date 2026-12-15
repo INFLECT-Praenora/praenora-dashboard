@@ -40,6 +40,8 @@ export interface RuntimeEntry {
   error?: string | null;
   probed_at?: string | null;
   label: string;
+  /** The example workflows installed with the runtime (its examples archive), if any. */
+  examples?: string | null;
 }
 
 export interface ReleaseView {
@@ -47,6 +49,8 @@ export interface ReleaseView {
   published_at?: string | null;
   prerelease: boolean;
   asset: { name: string; size: number } | null;
+  /** The examples archive made with `asset`, from v0.3.0. */
+  examples?: { name: string; size: number } | null;
   installed: boolean;
 }
 

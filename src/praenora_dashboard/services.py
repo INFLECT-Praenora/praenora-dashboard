@@ -71,10 +71,11 @@ class Services:
 
     def check_registrable(self, path: Path) -> Path:
         """A path an operator registers (runtime, workspace, import) must lie under the
-        allowed roots, when the server has any."""
+        allowed roots, when the server has any, or under the runtimes the dashboard installed
+        (whose example workflows can be registered as a workspace)."""
         if not self.settings.allowed_roots:
             return path.expanduser().resolve()
-        return confine(path, self.settings.allowed_roots)
+        return confine(path, [*self.settings.allowed_roots, self.settings.runtimes_dir])
 
     async def close(self) -> None:
         await self.attachments.close()

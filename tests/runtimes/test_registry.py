@@ -26,6 +26,14 @@ async def test_probe_develop(fake_runtime) -> None:
     assert info.capabilities.serve is True
 
 
+async def test_probe_v030(fake_runtime) -> None:
+    info = await probe_runtime(fake_runtime("v0.3.0-estimate-predict"))
+    assert info.version == "0.3.0"
+    caps = info.capabilities
+    assert (caps.trace_timings, caps.control_api, caps.serve) == (True, True, True)
+    assert Compat.load(COMPAT_FILE).support_level(info) == "supported"
+
+
 async def test_compat_levels(fake_runtime) -> None:
     compat = Compat.load(COMPAT_FILE)
     info = await probe_runtime(fake_runtime("develop-estimate-predict"))
@@ -98,3 +106,13 @@ async def test_missing_binary_marks_runtime_missing(fake_runtime, tmp_path: Path
     binary.unlink()
     fresh = await reg.ensure_fresh(entry.id)
     assert fresh.status == "missing"
+
+
+async def test_a_runtime_with_examples_names_their_workflows(fake_runtime, tmp_path: Path) -> None:
+    binary = fake_runtime()
+    reg = registry(tmp_path)
+    entry = await reg.add_local(binary)
+    assert entry.examples is None
+    workflows = binary.parent.parent / "share" / "praenora" / "examples" / "workflows"
+    workflows.mkdir(parents=True)
+    assert (await reg.refresh(entry.id)).examples == str(workflows.resolve())

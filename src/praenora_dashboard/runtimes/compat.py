@@ -8,7 +8,9 @@ from pathlib import Path
 
 from praenora_dashboard.runtimes.models import RuntimeInfo, SupportLevel
 
-COMPAT_FILE = Path(__file__).resolve().parents[3] / "compat" / "runtimes.toml"
+PACKAGED_FILE = Path(__file__).resolve().parents[1] / "compat" / "runtimes.toml"  # installed
+SOURCE_FILE = Path(__file__).resolve().parents[3] / "compat" / "runtimes.toml"  # in a checkout
+COMPAT_FILE = PACKAGED_FILE if PACKAGED_FILE.is_file() else SOURCE_FILE
 RELEASE_BRANCHES = {"main", "master", "HEAD"}
 
 

@@ -75,7 +75,8 @@ export const api = {
   removeRuntime: (id: string) => del(`/runtimes/${id}`),
   releases: (refresh = false) =>
     get<{ platform: string; releases: ReleaseView[] }>("/releases", { refresh }),
-  installRelease: (version: string) => post<RuntimeEntry>(`/releases/${version}/install`),
+  installRelease: (version: string, examples = false) =>
+    post<RuntimeEntry>(`/releases/${version}/install${examples ? "?examples=true" : ""}`),
 
   workspaces: () => get<Workspace[]>("/workspaces"),
   createWorkspace: (body: WorkspaceBody) => post<Workspace>("/workspaces", body),

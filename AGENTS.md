@@ -99,8 +99,9 @@ tests/                           pytest; fixtures/ holds captured runs; fakes/ a
 ## Releasing
 
 [`.github/workflows/build.yml`](.github/workflows/build.yml) ("Build") runs on every pull request
-to `main` and by hand on any branch (Actions → Build → Run workflow, or
-`gh workflow run build.yml --ref <branch>`; GitHub offers this once the workflow is on `main`).
+to `main` or `develop`, every push to either, and by hand on any branch (Actions → Build → Run
+workflow, or `gh workflow run build.yml --ref <branch>`; GitHub offers this once the workflow is
+on `main`).
 Its jobs, which are also its check names:
 
 - **Prepare** reads the version, `project.version` in `pyproject.toml` (`X.Y.Z`). With the input

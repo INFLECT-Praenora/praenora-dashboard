@@ -7,15 +7,17 @@ import {
   ReactFlow,
   type Edge,
   type Node,
+  type NodeChangeset,
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { IDockviewPanelProps } from "dockview-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { GraphNode, StepStatus, Summary, WorkflowGraph } from "../api/types";
 import { fmtNs, INK, STATE_COLOR, stepColor } from "../components/theme";
 import { useFocus, useStore } from "../state/store";
 import { layoutGraph, NODE_WIDTH, nodeHeight, portY } from "./graphLayout";
+import { applyMoves, type Positions } from "./nodeMoves";
 import { usePanelParams } from "./params";
 
 interface Params {
@@ -73,6 +75,7 @@ function WorkflowNode({ data }: NodeProps<Node<NodeData>>) {
 }
 
 const nodeTypes = { workflow: WorkflowNode };
+const NO_MOVES: Positions = {};
 
 function durationsAt(summary: Summary | null, tick: number | null): Map<string, number> {
   const t = summary?.ticks.find((x) => x.tick === tick);
@@ -87,8 +90,23 @@ export function GraphPanel(props: IDockviewPanelProps<Params>) {
   const select = useStore((s) => s.select);
   const live = useStore((s) => s.live);
   const focus = useFocus();
-  const [layout, setLayout] = useState<{ graph: WorkflowGraph; positions: Record<string, { x: number; y: number }> } | null>(null);
-  const positions = useMemo(() => (layout && layout.graph === graph ? layout.positions : null), [layout, graph]);
+  const [layout, setLayout] = useState<{ graph: WorkflowGraph; positions: Positions } | null>(null);
+  const [moves, setMoves] = useState<{ graph: WorkflowGraph; positions: Positions } | null>(null);
+  const positions = useMemo(() => {
+    if (!layout || layout.graph !== graph) return null;
+    return moves && moves.graph === graph ? { ...layout.positions, ...moves.positions } : layout.positions;
+  }, [layout, moves, graph]);
+  const onNodesChange = useCallback(
+    (changes: NodeChangeset<Node<NodeData>>) => {
+      if (!graph) return;
+      setMoves((m) => {
+        const prev = m && m.graph === graph ? m.positions : NO_MOVES;
+        const next = applyMoves(prev, changes);
+        return next === prev ? m : { graph, positions: next };
+      });
+    },
+    [graph],
+  );
 
   useEffect(() => {
     if (!graph) return;
@@ -180,6 +198,7 @@ export function GraphPanel(props: IDockviewPanelProps<Params>) {
         minZoom={0.2}
         nodesConnectable={false}
         nodesDraggable
+        onNodesChange={onNodesChange}
         onNodeClick={(_, n) => select({ kind: graph.schedule.includes(n.id) ? "step" : "node", id: n.id })}
         onEdgeClick={(_, e) => select({ kind: "edge", id: e.id })}
         onPaneClick={() => select(null)}

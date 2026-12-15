@@ -1,8 +1,8 @@
 # Checks, tests and packages the dashboard, and drafts its releases (AGENTS.md#releasing).
 #
-# - On a pull request to main: lints and tests the server (Linux, macOS) and the client, builds the
-#   wheel and the sdist with the built client, installs the wheel and serves it, and keeps both
-#   packages with their checksums as a workflow artifact for 7 days.
+# - On a pull request or a push to main or develop: lints and tests the server (Linux, macOS) and
+#   the client, builds the wheel and the sdist with the built client, installs the wheel and serves
+#   it, and keeps both packages with their checksums as a workflow artifact for 7 days.
 # - Run manually (Actions > Build > Run workflow, or gh workflow run build.yml --ref <branch>): the
 #   same, for the chosen branch. With the input publish, which only main accepts, it then creates a
 #   draft release v<version>, the release candidate, with the packages and their checksums; an
@@ -17,7 +17,9 @@ name: Build
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
   workflow_dispatch:
     inputs:
       publish:

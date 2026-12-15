@@ -1,5 +1,7 @@
 """Write the events a run publishes, and its final summary, for the frontend's mirror tests.
 
+Usage:
+
     uv run python scripts/export_frontend_fixture.py
 """
 

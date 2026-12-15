@@ -1,0 +1,335 @@
+{
+  "execution": {
+    "error": null,
+    "final_status": {
+      "format_version": "0.1.0",
+      "generated_at": "2026-12-01T23:48:10.302256000Z",
+      "kind": "status-snapshot",
+      "pid": 25661,
+      "runtime_version": "0.2.0",
+      "steps": [
+        {
+          "cancelled": 0,
+          "failed": 0,
+          "invocations": 12,
+          "last_duration_ns": 48750,
+          "last_error": null,
+          "last_invocation_at": "2026-12-01T23:48:10.301465000Z",
+          "last_success_at": "2026-12-01T23:48:10.301465000Z",
+          "max_duration_ns": 75667,
+          "mean_duration_ns": 53767.416666666664,
+          "min_duration_ns": 48750,
+          "module_name": "example-estimator",
+          "module_version": "0.1.0",
+          "state": "destroyed",
+          "step": "estimate",
+          "succeeded": 12,
+          "timed_out": 0,
+          "timings": {
+            "calls": {
+              "create": {
+                "duration_ns": 19083,
+                "library_wait_ns": 542,
+                "module_ns": 7000,
+                "outcome": "succeeded",
+                "services_ns": 0,
+                "transport_ns": 11541
+              },
+              "destroy": {
+                "duration_ns": 5000,
+                "library_wait_ns": 84,
+                "module_ns": 125,
+                "outcome": "succeeded",
+                "services_ns": 0,
+                "transport_ns": 4791
+              },
+              "finalize": {
+                "duration_ns": 5042,
+                "library_wait_ns": 83,
+                "module_ns": 83,
+                "outcome": "succeeded",
+                "services_ns": 0,
+                "transport_ns": 4876
+              },
+              "initialize": {
+                "duration_ns": 8125,
+                "library_wait_ns": 83,
+                "module_ns": 667,
+                "outcome": "succeeded",
+                "services_ns": 0,
+                "transport_ns": 7375
+              }
+            },
+            "invocations": {
+              "check_ns": 429748,
+              "library_wait_ns": 999,
+              "module_ns": 604000,
+              "prepare_ns": 668666,
+              "services_ns": 0,
+              "transport_ns": 80544,
+              "validation_ns": 223668
+            },
+            "load_ns": 2058209,
+            "services": {}
+          },
+          "total_duration_ns": 645209
+        },
+        {
+          "cancelled": 0,
+          "failed": 0,
+          "invocations": 12,
+          "last_duration_ns": 48667,
+          "last_error": null,
+          "last_invocation_at": "2026-12-01T23:48:10.301719000Z",
+          "last_success_at": "2026-12-01T23:48:10.301719000Z",
+          "max_duration_ns": 77792,
+          "mean_duration_ns": 53006.916666666664,
+          "min_duration_ns": 47208,
+          "module_name": "example-predictor",
+          "module_version": "0.1.0",
+          "state": "destroyed",
+          "step": "predict",
+          "succeeded": 12,
+          "timed_out": 0,
+          "timings": {
+            "calls": {
+              "create": {
+                "duration_ns": 21292,
+                "library_wait_ns": 333,
+                "module_ns": 12292,
+                "outcome": "succeeded",
+                "services_ns": 0,
+                "transport_ns": 8667
+              },
+              "destroy": {
+                "duration_ns": 5250,
+                "library_wait_ns": 83,
+                "module_ns": 125,
+                "outcome": "succeeded",
+                "services_ns": 0,
+                "transport_ns": 5042
+              },
+              "finalize": {
+                "duration_ns": 5500,
+                "library_wait_ns": 125,
+                "module_ns": 83,
+                "outcome": "succeeded",
+                "services_ns": 0,
+                "transport_ns": 5292
+              },
+              "initialize": {
+                "duration_ns": 6083,
+                "library_wait_ns": 83,
+                "module_ns": 42,
+                "outcome": "succeeded",
+                "services_ns": 0,
+                "transport_ns": 5958
+              }
+            },
+            "invocations": {
+              "check_ns": 744873,
+              "library_wait_ns": 1166,
+              "module_ns": 588456,
+              "prepare_ns": 179041,
+              "services_ns": 0,
+              "transport_ns": 87003,
+              "validation_ns": 1146376
+            },
+            "load_ns": 1280166,
+            "services": {}
+          },
+          "total_duration_ns": 636083
+        }
+      ],
+      "workflow": {
+        "current_tick": 11,
+        "fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+        "health": "healthy",
+        "last_error": null,
+        "last_tick_duration_ns": 499709,
+        "logical_time": 12.0,
+        "max_tick_duration_ns": 1207500,
+        "mean_tick_duration_ns": 574211.75,
+        "min_tick_duration_ns": 496375,
+        "name": "example.estimate-predict",
+        "started_at": "2026-12-01T23:48:10.288953000Z",
+        "state": "completed",
+        "ticks_completed": 12,
+        "timings": {
+          "open_ns": 5351916,
+          "providers_ns": 375,
+          "start_ns": 5741958,
+          "teardown_ns": 288750,
+          "tick_inputs_ns": 769373,
+          "tick_other_ns": 804460,
+          "tick_outputs_ns": 562168,
+          "tick_steps_ns": 4754540
+        },
+        "total_tick_duration_ns": 6890541,
+        "uptime_ns": 13302834,
+        "version": "0.1.0"
+      }
+    },
+    "finished_at": "2026-12-01T23:48:10.302258000Z",
+    "isolation": {
+      "estimate": {
+        "mode": "in-process",
+        "sandbox": "none",
+        "share_compiled_models": false
+      },
+      "predict": {
+        "mode": "in-process",
+        "sandbox": "none",
+        "share_compiled_models": false
+      }
+    },
+    "manifests": {
+      "services": {},
+      "steps": {
+        "estimate": {
+          "file": "example-estimator/example-estimator.pmm.json",
+          "search_path": {
+            "index": 0,
+            "origin": "caller"
+          }
+        },
+        "predict": {
+          "file": "example-predictor/example-predictor.pmm.json",
+          "search_path": {
+            "index": 0,
+            "origin": "caller"
+          }
+        }
+      }
+    },
+    "outputs": {
+      "predictions": {
+        "file": "outputs/predictions.jsonl",
+        "messages": 12,
+        "sha256": "06708cc00c778cf5fa33a7f8588dae978e40bd9bc42a9ad0c163400bca5be888"
+      },
+      "state": {
+        "file": "outputs/state.jsonl",
+        "messages": 12,
+        "sha256": "5de85e8277a0b3313d4754ad39b3bd08e156b78e0fe89a3b0cdbd52e65c5cef0"
+      }
+    },
+    "overrides": {},
+    "platform": {
+      "arch": "arm64",
+      "build_type": "Release",
+      "compiler": "AppleClang 17.0.0.17000603",
+      "os": "macos"
+    },
+    "started_at": "2026-12-01T23:48:10.288953000Z",
+    "status": "completed",
+    "ticks_completed": 12,
+    "timings": {
+      "events": 258,
+      "file": "trace/timings.json",
+      "sha256": "b3da3af7ef398bc92dffe15e49475a8fa539cee18a967e7329eccf0adb6838ad"
+    },
+    "trace": {
+      "file": "trace/messages.jsonl",
+      "messages": 59,
+      "sha256": "6fb7e6cbcd8815f06043c98216e7615f6cc377b391cd14ec864f2ab9caee4c79"
+    },
+    "validation": "strict"
+  },
+  "fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+  "format_version": "0.2.0",
+  "kind": "run-record",
+  "reproducibility": {
+    "catalog": {
+      "example.estimate@0.1.0": "9857256215e97a92dd13ebd0b82fe878685f4e86dff5a7af1a1980f5a5cc7538",
+      "example.predict@0.1.0": "5e79ec5a7a2f271e711fc6f2928d97415e86c19ce23699e523b0148582c7c0f7",
+      "example.state-estimate@0.1.0": "e947049c47ec195e6c5294e572a15c06877d8e1f710f4e9e8f8a24ba4d57eb73",
+      "pmp.observation-batch@0.1.0": "73b07ff70504e392f22abd709571ecd06b6501b7c1b4da12ca26fea21fed5d5c",
+      "pmp.prediction-set@0.1.0": "1f29337b0630db6c565b43a01d4c7b453d6f9954fba77cc7ddb3c2a46f7a7a79"
+    },
+    "inputs": {
+      "observations": {
+        "digest": "9e26cd41c40377ecde0daaa6b75bae97829d2fba8228e7bfe31b7700638b535a",
+        "source": "observation-csv"
+      }
+    },
+    "seed": 20261110,
+    "services": {},
+    "steps": {
+      "estimate": {
+        "capability": {
+          "id": "example.estimate",
+          "version": "0.1.0"
+        },
+        "module": {
+          "library_sha256": "6660c3f32865f9e5963faa9fa924af28115a4314ce5f2872dbaf23fa93f7738f",
+          "manifest_sha256": "7754b13e7076b0630287ebc75c6ba78c055c25873cd87f99d662738616bb5cc8",
+          "name": "example-estimator",
+          "sdk_version": "0.2.0",
+          "version": "0.1.0"
+        },
+        "parameters": {
+          "gain": 0.6
+        },
+        "seed": 4059344203658876,
+        "services": [],
+        "timeouts": {
+          "cancel_grace": "2s",
+          "invoke": "30s",
+          "lifecycle": "10s"
+        }
+      },
+      "predict": {
+        "capability": {
+          "id": "example.predict",
+          "version": "0.1.0"
+        },
+        "module": {
+          "library_sha256": "3c63543fb9d1e4978efbb3ce1005d15b812225ec2cc5cc7ee3006db89acb6a82",
+          "manifest_sha256": "b72c9814d7adea2a677fcb87a041d65377276b92a67dde3ebfb46ae96792d5cd",
+          "name": "example-predictor",
+          "sdk_version": "0.2.0",
+          "version": "0.1.0"
+        },
+        "parameters": {
+          "capacity": 100.0,
+          "growth_rate": 0.35,
+          "horizon": 4.0,
+          "output_interval": 0.5,
+          "step_size": 0.05
+        },
+        "seed": 6154932436776580,
+        "services": [],
+        "timeouts": {
+          "cancel_grace": "2s",
+          "invoke": "5s",
+          "lifecycle": "10s"
+        }
+      }
+    },
+    "ticks": 12,
+    "time": {
+      "period": 1.0,
+      "start": 0.0,
+      "unit": "d"
+    },
+    "timeouts": {
+      "cancel_grace": "2s",
+      "invoke": "30s",
+      "lifecycle": "10s"
+    },
+    "versions": {
+      "abi": {
+        "major": 0,
+        "minor": 0
+      },
+      "pmp": "0.1.0",
+      "runtime": "0.2.0"
+    },
+    "workflow": {
+      "digest": "b49c70d58d7d2b43822164c82e83f381c7ce3804b4f917d45941faf7b5fce10a",
+      "name": "example.estimate-predict",
+      "version": "0.1.0"
+    }
+  }
+}

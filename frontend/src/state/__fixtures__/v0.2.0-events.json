@@ -1,0 +1,3073 @@
+{
+ "events": [
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "catalog_entries": 15,
+     "event": "runtime.ready",
+     "module_search_paths": [
+      "/fixture/modules/0",
+      "/fixture/runtime/lib/praenora/modules"
+     ],
+     "modules": 2,
+     "provider_search_paths": [
+      "/fixture/runtime/lib/praenora/providers"
+     ],
+     "providers": 2
+    },
+    "body": "runtime ready",
+    "idx": 0,
+    "level": "debug",
+    "logger": "praenora.runtime",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.030848000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "event": "run.started",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "workflow": "example.estimate-predict@0.1.0"
+    },
+    "body": "run started",
+    "idx": 1,
+    "level": "info",
+    "logger": "praenora.engine",
+    "severity": 9,
+    "timestamp": "2026-12-01T23:48:10.039181000Z"
+   }
+  },
+  {
+   "at": "2026-12-01T23:48:10.039181000Z",
+   "error": null,
+   "kind": "run.state",
+   "state": "starting"
+  },
+  {
+   "kind": "active",
+   "phase": "starting",
+   "step": "estimate",
+   "tick": null
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "event": "step.ready",
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate"
+    },
+    "body": "step 'estimate' is ready",
+    "idx": 2,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.044110000Z"
+   }
+  },
+  {
+   "at": "2026-12-01T23:48:10.044110000Z",
+   "kind": "step.ready",
+   "module": "example-estimator@0.1.0",
+   "step": "estimate"
+  },
+  {
+   "kind": "active",
+   "phase": "starting",
+   "step": "predict",
+   "tick": null
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "event": "step.ready",
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict"
+    },
+    "body": "step 'predict' is ready",
+    "idx": 3,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.045554000Z"
+   }
+  },
+  {
+   "at": "2026-12-01T23:48:10.045554000Z",
+   "kind": "step.ready",
+   "module": "example-predictor@0.1.0",
+   "step": "predict"
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "estimate",
+   "tick": 0
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 0
+    },
+    "body": "2 estimates from 2 observations (0 blended), 0 carried over",
+    "idx": 4,
+    "level": "debug",
+    "logger": "module.estimate",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.046057000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 58334,
+     "event": "invocation.completed",
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 0
+    },
+    "body": "invocation completed",
+    "idx": 5,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.046362000Z"
+   }
+  },
+  {
+   "duration_ns": 58334,
+   "end_ns": 1796168890046362000,
+   "kind": "invocation",
+   "module": "example-estimator@0.1.0",
+   "rel_end_ns": 15514000,
+   "step": "estimate",
+   "tick": 0
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "predict",
+   "tick": 0
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 0
+    },
+    "body": "18 predictions for 2 estimates (190 integration steps)",
+    "idx": 6,
+    "level": "debug",
+    "logger": "module.predict",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.046426000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 62625,
+     "event": "invocation.completed",
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 0
+    },
+    "body": "invocation completed",
+    "idx": 7,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.046628000Z"
+   }
+  },
+  {
+   "duration_ns": 62625,
+   "end_ns": 1796168890046628000,
+   "kind": "invocation",
+   "module": "example-predictor@0.1.0",
+   "rel_end_ns": 15780000,
+   "step": "predict",
+   "tick": 0
+  },
+  {
+   "kind": "active",
+   "phase": "outputs",
+   "step": null,
+   "tick": 0
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 1146417,
+     "event": "tick.completed",
+     "logical_time": 1.0,
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "tick": 0
+    },
+    "body": "tick 0 completed",
+    "idx": 8,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.046723000Z"
+   }
+  },
+  {
+   "duration_ns": 1146417,
+   "end_ns": 1796168890046723000,
+   "kind": "tick",
+   "logical_time": 1.0,
+   "rel_end_ns": 15875000,
+   "tick": 0
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "estimate",
+   "tick": 1
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 1
+    },
+    "body": "2 estimates from 3 observations (3 blended), 0 carried over",
+    "idx": 9,
+    "level": "debug",
+    "logger": "module.estimate",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.046880000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 64666,
+     "event": "invocation.completed",
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 1
+    },
+    "body": "invocation completed",
+    "idx": 10,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.046945000Z"
+   }
+  },
+  {
+   "duration_ns": 64666,
+   "end_ns": 1796168890046945000,
+   "kind": "invocation",
+   "module": "example-estimator@0.1.0",
+   "rel_end_ns": 16097000,
+   "step": "estimate",
+   "tick": 1
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "predict",
+   "tick": 1
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 1
+    },
+    "body": "18 predictions for 2 estimates (185 integration steps)",
+    "idx": 11,
+    "level": "debug",
+    "logger": "module.predict",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.047023000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 55250,
+     "event": "invocation.completed",
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 1
+    },
+    "body": "invocation completed",
+    "idx": 12,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.047213000Z"
+   }
+  },
+  {
+   "duration_ns": 55250,
+   "end_ns": 1796168890047213000,
+   "kind": "invocation",
+   "module": "example-predictor@0.1.0",
+   "rel_end_ns": 16365000,
+   "step": "predict",
+   "tick": 1
+  },
+  {
+   "kind": "active",
+   "phase": "outputs",
+   "step": null,
+   "tick": 1
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 553583,
+     "event": "tick.completed",
+     "logical_time": 2.0,
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "tick": 1
+    },
+    "body": "tick 1 completed",
+    "idx": 13,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.047289000Z"
+   }
+  },
+  {
+   "duration_ns": 553583,
+   "end_ns": 1796168890047289000,
+   "kind": "tick",
+   "logical_time": 2.0,
+   "rel_end_ns": 16441000,
+   "tick": 1
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "estimate",
+   "tick": 2
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 2
+    },
+    "body": "2 estimates from 3 observations (3 blended), 0 carried over",
+    "idx": 14,
+    "level": "debug",
+    "logger": "module.estimate",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.047435000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 56292,
+     "event": "invocation.completed",
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 2
+    },
+    "body": "invocation completed",
+    "idx": 15,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.047494000Z"
+   }
+  },
+  {
+   "duration_ns": 56292,
+   "end_ns": 1796168890047494000,
+   "kind": "invocation",
+   "module": "example-estimator@0.1.0",
+   "rel_end_ns": 16646000,
+   "step": "estimate",
+   "tick": 2
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "predict",
+   "tick": 2
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 2
+    },
+    "body": "18 predictions for 2 estimates (170 integration steps)",
+    "idx": 16,
+    "level": "debug",
+    "logger": "module.predict",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.047561000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 50667,
+     "event": "invocation.completed",
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 2
+    },
+    "body": "invocation completed",
+    "idx": 17,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.047749000Z"
+   }
+  },
+  {
+   "duration_ns": 50667,
+   "end_ns": 1796168890047749000,
+   "kind": "invocation",
+   "module": "example-predictor@0.1.0",
+   "rel_end_ns": 16901000,
+   "step": "predict",
+   "tick": 2
+  },
+  {
+   "kind": "active",
+   "phase": "outputs",
+   "step": null,
+   "tick": 2
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 519458,
+     "event": "tick.completed",
+     "logical_time": 3.0,
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "tick": 2
+    },
+    "body": "tick 2 completed",
+    "idx": 18,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.047821000Z"
+   }
+  },
+  {
+   "duration_ns": 519458,
+   "end_ns": 1796168890047821000,
+   "kind": "tick",
+   "logical_time": 3.0,
+   "rel_end_ns": 16973000,
+   "tick": 2
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "estimate",
+   "tick": 3
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 3
+    },
+    "body": "2 estimates from 2 observations (2 blended), 0 carried over",
+    "idx": 19,
+    "level": "debug",
+    "logger": "module.estimate",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.047951000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 52750,
+     "event": "invocation.completed",
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 3
+    },
+    "body": "invocation completed",
+    "idx": 20,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.048009000Z"
+   }
+  },
+  {
+   "duration_ns": 52750,
+   "end_ns": 1796168890048009000,
+   "kind": "invocation",
+   "module": "example-estimator@0.1.0",
+   "rel_end_ns": 17161000,
+   "step": "estimate",
+   "tick": 3
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "predict",
+   "tick": 3
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 3
+    },
+    "body": "18 predictions for 2 estimates (178 integration steps)",
+    "idx": 21,
+    "level": "debug",
+    "logger": "module.predict",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.048068000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 51583,
+     "event": "invocation.completed",
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 3
+    },
+    "body": "invocation completed",
+    "idx": 22,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.048266000Z"
+   }
+  },
+  {
+   "duration_ns": 51583,
+   "end_ns": 1796168890048266000,
+   "kind": "invocation",
+   "module": "example-predictor@0.1.0",
+   "rel_end_ns": 17418000,
+   "step": "predict",
+   "tick": 3
+  },
+  {
+   "kind": "active",
+   "phase": "outputs",
+   "step": null,
+   "tick": 3
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 533042,
+     "event": "tick.completed",
+     "logical_time": 4.0,
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "tick": 3
+    },
+    "body": "tick 3 completed",
+    "idx": 23,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.048364000Z"
+   }
+  },
+  {
+   "duration_ns": 533042,
+   "end_ns": 1796168890048364000,
+   "kind": "tick",
+   "logical_time": 4.0,
+   "rel_end_ns": 17516000,
+   "tick": 3
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "estimate",
+   "tick": 4
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 4
+    },
+    "body": "2 estimates from 2 observations (2 blended), 0 carried over",
+    "idx": 24,
+    "level": "debug",
+    "logger": "module.estimate",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.048494000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 54125,
+     "event": "invocation.completed",
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 4
+    },
+    "body": "invocation completed",
+    "idx": 25,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.048552000Z"
+   }
+  },
+  {
+   "duration_ns": 54125,
+   "end_ns": 1796168890048552000,
+   "kind": "invocation",
+   "module": "example-estimator@0.1.0",
+   "rel_end_ns": 17704000,
+   "step": "estimate",
+   "tick": 4
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "predict",
+   "tick": 4
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 4
+    },
+    "body": "18 predictions for 2 estimates (190 integration steps)",
+    "idx": 26,
+    "level": "debug",
+    "logger": "module.predict",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.048610000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 49125,
+     "event": "invocation.completed",
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 4
+    },
+    "body": "invocation completed",
+    "idx": 27,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.048819000Z"
+   }
+  },
+  {
+   "duration_ns": 49125,
+   "end_ns": 1796168890048819000,
+   "kind": "invocation",
+   "module": "example-predictor@0.1.0",
+   "rel_end_ns": 17971000,
+   "step": "predict",
+   "tick": 4
+  },
+  {
+   "kind": "active",
+   "phase": "outputs",
+   "step": null,
+   "tick": 4
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 519750,
+     "event": "tick.completed",
+     "logical_time": 5.0,
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "tick": 4
+    },
+    "body": "tick 4 completed",
+    "idx": 28,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.048894000Z"
+   }
+  },
+  {
+   "duration_ns": 519750,
+   "end_ns": 1796168890048894000,
+   "kind": "tick",
+   "logical_time": 5.0,
+   "rel_end_ns": 18046000,
+   "tick": 4
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "estimate",
+   "tick": 5
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 5
+    },
+    "body": "2 estimates from 2 observations (2 blended), 1 carried over",
+    "idx": 29,
+    "level": "debug",
+    "logger": "module.estimate",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.049037000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 55000,
+     "event": "invocation.completed",
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 5
+    },
+    "body": "invocation completed",
+    "idx": 30,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.049094000Z"
+   }
+  },
+  {
+   "duration_ns": 55000,
+   "end_ns": 1796168890049094000,
+   "kind": "invocation",
+   "module": "example-estimator@0.1.0",
+   "rel_end_ns": 18246000,
+   "step": "estimate",
+   "tick": 5
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "predict",
+   "tick": 5
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 5
+    },
+    "body": "18 predictions for 2 estimates (168 integration steps)",
+    "idx": 31,
+    "level": "debug",
+    "logger": "module.predict",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.049162000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 52125,
+     "event": "invocation.completed",
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 5
+    },
+    "body": "invocation completed",
+    "idx": 32,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.049347000Z"
+   }
+  },
+  {
+   "duration_ns": 52125,
+   "end_ns": 1796168890049347000,
+   "kind": "invocation",
+   "module": "example-predictor@0.1.0",
+   "rel_end_ns": 18499000,
+   "step": "predict",
+   "tick": 5
+  },
+  {
+   "kind": "active",
+   "phase": "outputs",
+   "step": null,
+   "tick": 5
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 510750,
+     "event": "tick.completed",
+     "logical_time": 6.0,
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "tick": 5
+    },
+    "body": "tick 5 completed",
+    "idx": 33,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.049416000Z"
+   }
+  },
+  {
+   "duration_ns": 510750,
+   "end_ns": 1796168890049416000,
+   "kind": "tick",
+   "logical_time": 6.0,
+   "rel_end_ns": 18568000,
+   "tick": 5
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "estimate",
+   "tick": 6
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 6
+    },
+    "body": "2 estimates from 3 observations (3 blended), 0 carried over",
+    "idx": 34,
+    "level": "debug",
+    "logger": "module.estimate",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.049554000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 56875,
+     "event": "invocation.completed",
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 6
+    },
+    "body": "invocation completed",
+    "idx": 35,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.049614000Z"
+   }
+  },
+  {
+   "duration_ns": 56875,
+   "end_ns": 1796168890049614000,
+   "kind": "invocation",
+   "module": "example-estimator@0.1.0",
+   "rel_end_ns": 18766000,
+   "step": "estimate",
+   "tick": 6
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "predict",
+   "tick": 6
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 6
+    },
+    "body": "18 predictions for 2 estimates (170 integration steps)",
+    "idx": 36,
+    "level": "debug",
+    "logger": "module.predict",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.049677000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 47666,
+     "event": "invocation.completed",
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 6
+    },
+    "body": "invocation completed",
+    "idx": 37,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.049860000Z"
+   }
+  },
+  {
+   "duration_ns": 47666,
+   "end_ns": 1796168890049860000,
+   "kind": "invocation",
+   "module": "example-predictor@0.1.0",
+   "rel_end_ns": 19012000,
+   "step": "predict",
+   "tick": 6
+  },
+  {
+   "kind": "active",
+   "phase": "outputs",
+   "step": null,
+   "tick": 6
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 497667,
+     "event": "tick.completed",
+     "logical_time": 7.0,
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "tick": 6
+    },
+    "body": "tick 6 completed",
+    "idx": 38,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.049924000Z"
+   }
+  },
+  {
+   "duration_ns": 497667,
+   "end_ns": 1796168890049924000,
+   "kind": "tick",
+   "logical_time": 7.0,
+   "rel_end_ns": 19076000,
+   "tick": 6
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "estimate",
+   "tick": 7
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 7
+    },
+    "body": "2 estimates from 2 observations (2 blended), 0 carried over",
+    "idx": 39,
+    "level": "debug",
+    "logger": "module.estimate",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.050051000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 53417,
+     "event": "invocation.completed",
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 7
+    },
+    "body": "invocation completed",
+    "idx": 40,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.050109000Z"
+   }
+  },
+  {
+   "duration_ns": 53417,
+   "end_ns": 1796168890050109000,
+   "kind": "invocation",
+   "module": "example-estimator@0.1.0",
+   "rel_end_ns": 19261000,
+   "step": "estimate",
+   "tick": 7
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "predict",
+   "tick": 7
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 7
+    },
+    "body": "18 predictions for 2 estimates (178 integration steps)",
+    "idx": 41,
+    "level": "debug",
+    "logger": "module.predict",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.050166000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 50750,
+     "event": "invocation.completed",
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 7
+    },
+    "body": "invocation completed",
+    "idx": 42,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.050361000Z"
+   }
+  },
+  {
+   "duration_ns": 50750,
+   "end_ns": 1796168890050361000,
+   "kind": "invocation",
+   "module": "example-predictor@0.1.0",
+   "rel_end_ns": 19513000,
+   "step": "predict",
+   "tick": 7
+  },
+  {
+   "kind": "active",
+   "phase": "outputs",
+   "step": null,
+   "tick": 7
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 494500,
+     "event": "tick.completed",
+     "logical_time": 8.0,
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "tick": 7
+    },
+    "body": "tick 7 completed",
+    "idx": 43,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.050428000Z"
+   }
+  },
+  {
+   "duration_ns": 494500,
+   "end_ns": 1796168890050428000,
+   "kind": "tick",
+   "logical_time": 8.0,
+   "rel_end_ns": 19580000,
+   "tick": 7
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "estimate",
+   "tick": 8
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 8
+    },
+    "body": "2 estimates from 1 observations (1 blended), 1 carried over",
+    "idx": 44,
+    "level": "debug",
+    "logger": "module.estimate",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.050560000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 50834,
+     "event": "invocation.completed",
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 8
+    },
+    "body": "invocation completed",
+    "idx": 45,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.050615000Z"
+   }
+  },
+  {
+   "duration_ns": 50834,
+   "end_ns": 1796168890050615000,
+   "kind": "invocation",
+   "module": "example-estimator@0.1.0",
+   "rel_end_ns": 19767000,
+   "step": "estimate",
+   "tick": 8
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "predict",
+   "tick": 8
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 8
+    },
+    "body": "18 predictions for 2 estimates (170 integration steps)",
+    "idx": 46,
+    "level": "debug",
+    "logger": "module.predict",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.050672000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 54417,
+     "event": "invocation.completed",
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 8
+    },
+    "body": "invocation completed",
+    "idx": 47,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.050868000Z"
+   }
+  },
+  {
+   "duration_ns": 54417,
+   "end_ns": 1796168890050868000,
+   "kind": "invocation",
+   "module": "example-predictor@0.1.0",
+   "rel_end_ns": 20020000,
+   "step": "predict",
+   "tick": 8
+  },
+  {
+   "kind": "active",
+   "phase": "outputs",
+   "step": null,
+   "tick": 8
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 493417,
+     "event": "tick.completed",
+     "logical_time": 9.0,
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "tick": 8
+    },
+    "body": "tick 8 completed",
+    "idx": 48,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.050931000Z"
+   }
+  },
+  {
+   "duration_ns": 493417,
+   "end_ns": 1796168890050931000,
+   "kind": "tick",
+   "logical_time": 9.0,
+   "rel_end_ns": 20083000,
+   "tick": 8
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "estimate",
+   "tick": 9
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 9
+    },
+    "body": "2 estimates from 3 observations (3 blended), 0 carried over",
+    "idx": 49,
+    "level": "debug",
+    "logger": "module.estimate",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.051069000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 52208,
+     "event": "invocation.completed",
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 9
+    },
+    "body": "invocation completed",
+    "idx": 50,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.051125000Z"
+   }
+  },
+  {
+   "duration_ns": 52208,
+   "end_ns": 1796168890051125000,
+   "kind": "invocation",
+   "module": "example-estimator@0.1.0",
+   "rel_end_ns": 20277000,
+   "step": "estimate",
+   "tick": 9
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "predict",
+   "tick": 9
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 9
+    },
+    "body": "18 predictions for 2 estimates (185 integration steps)",
+    "idx": 51,
+    "level": "debug",
+    "logger": "module.predict",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.051189000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 48084,
+     "event": "invocation.completed",
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 9
+    },
+    "body": "invocation completed",
+    "idx": 52,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.051372000Z"
+   }
+  },
+  {
+   "duration_ns": 48084,
+   "end_ns": 1796168890051372000,
+   "kind": "invocation",
+   "module": "example-predictor@0.1.0",
+   "rel_end_ns": 20524000,
+   "step": "predict",
+   "tick": 9
+  },
+  {
+   "kind": "active",
+   "phase": "outputs",
+   "step": null,
+   "tick": 9
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 495250,
+     "event": "tick.completed",
+     "logical_time": 10.0,
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "tick": 9
+    },
+    "body": "tick 9 completed",
+    "idx": 53,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.051437000Z"
+   }
+  },
+  {
+   "duration_ns": 495250,
+   "end_ns": 1796168890051437000,
+   "kind": "tick",
+   "logical_time": 10.0,
+   "rel_end_ns": 20589000,
+   "tick": 9
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "estimate",
+   "tick": 10
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 10
+    },
+    "body": "2 estimates from 3 observations (3 blended), 0 carried over",
+    "idx": 54,
+    "level": "debug",
+    "logger": "module.estimate",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.051575000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 51583,
+     "event": "invocation.completed",
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 10
+    },
+    "body": "invocation completed",
+    "idx": 55,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.051630000Z"
+   }
+  },
+  {
+   "duration_ns": 51583,
+   "end_ns": 1796168890051630000,
+   "kind": "invocation",
+   "module": "example-estimator@0.1.0",
+   "rel_end_ns": 20782000,
+   "step": "estimate",
+   "tick": 10
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "predict",
+   "tick": 10
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 10
+    },
+    "body": "18 predictions for 2 estimates (170 integration steps)",
+    "idx": 56,
+    "level": "debug",
+    "logger": "module.predict",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.051695000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 47791,
+     "event": "invocation.completed",
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 10
+    },
+    "body": "invocation completed",
+    "idx": 57,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.051883000Z"
+   }
+  },
+  {
+   "duration_ns": 47791,
+   "end_ns": 1796168890051883000,
+   "kind": "invocation",
+   "module": "example-predictor@0.1.0",
+   "rel_end_ns": 21035000,
+   "step": "predict",
+   "tick": 10
+  },
+  {
+   "kind": "active",
+   "phase": "outputs",
+   "step": null,
+   "tick": 10
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 497166,
+     "event": "tick.completed",
+     "logical_time": 11.0,
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "tick": 10
+    },
+    "body": "tick 10 completed",
+    "idx": 58,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.051945000Z"
+   }
+  },
+  {
+   "duration_ns": 497166,
+   "end_ns": 1796168890051945000,
+   "kind": "tick",
+   "logical_time": 11.0,
+   "rel_end_ns": 21097000,
+   "tick": 10
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "estimate",
+   "tick": 11
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 11
+    },
+    "body": "2 estimates from 2 observations (2 blended), 0 carried over",
+    "idx": 59,
+    "level": "debug",
+    "logger": "module.estimate",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.052076000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 49375,
+     "event": "invocation.completed",
+     "module": "example-estimator@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "estimate",
+     "tick": 11
+    },
+    "body": "invocation completed",
+    "idx": 60,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.052130000Z"
+   }
+  },
+  {
+   "duration_ns": 49375,
+   "end_ns": 1796168890052130000,
+   "kind": "invocation",
+   "module": "example-estimator@0.1.0",
+   "rel_end_ns": 21282000,
+   "step": "estimate",
+   "tick": 11
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "predict",
+   "tick": 11
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 11
+    },
+    "body": "18 predictions for 2 estimates (178 integration steps)",
+    "idx": 61,
+    "level": "debug",
+    "logger": "module.predict",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.052188000Z"
+   }
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 48042,
+     "event": "invocation.completed",
+     "module": "example-predictor@0.1.0",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "step": "predict",
+     "tick": 11
+    },
+    "body": "invocation completed",
+    "idx": 62,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.052377000Z"
+   }
+  },
+  {
+   "duration_ns": 48042,
+   "end_ns": 1796168890052377000,
+   "kind": "invocation",
+   "module": "example-predictor@0.1.0",
+   "rel_end_ns": 21529000,
+   "step": "predict",
+   "tick": 11
+  },
+  {
+   "kind": "active",
+   "phase": "outputs",
+   "step": null,
+   "tick": 11
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "duration_ns": 481000,
+     "event": "tick.completed",
+     "logical_time": 12.0,
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "tick": 11
+    },
+    "body": "tick 11 completed",
+    "idx": 63,
+    "level": "debug",
+    "logger": "praenora.engine",
+    "severity": 5,
+    "timestamp": "2026-12-01T23:48:10.052439000Z"
+   }
+  },
+  {
+   "duration_ns": 481000,
+   "end_ns": 1796168890052439000,
+   "kind": "tick",
+   "logical_time": 12.0,
+   "rel_end_ns": 21591000,
+   "tick": 11
+  },
+  {
+   "kind": "active",
+   "phase": "tick",
+   "step": "estimate",
+   "tick": 12
+  },
+  {
+   "kind": "log",
+   "record": {
+    "attributes": {
+     "event": "run.completed",
+     "run.fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801"
+    },
+    "body": "run completed after 12 tick(s)",
+    "idx": 64,
+    "level": "info",
+    "logger": "praenora.engine",
+    "severity": 9,
+    "timestamp": "2026-12-01T23:48:10.052447000Z"
+   }
+  },
+  {
+   "at": "2026-12-01T23:48:10.052447000Z",
+   "error": null,
+   "kind": "run.state",
+   "state": "completed"
+  },
+  {
+   "kind": "active",
+   "phase": "finished",
+   "step": null,
+   "tick": 11
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 0,
+    "length": 660,
+    "offset": 0,
+    "phase": null,
+    "port": "observations",
+    "source": "inputs.observations",
+    "step": "estimate",
+    "tick": 0,
+    "type": "pmp.observation-batch"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 1,
+    "length": 475,
+    "offset": 660,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "estimate",
+    "tick": 0,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 2,
+    "length": 473,
+    "offset": 1135,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "predict",
+    "tick": 0,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 3,
+    "length": 2412,
+    "offset": 1608,
+    "phase": null,
+    "port": "predictions",
+    "source": "predict.predictions",
+    "step": "predict",
+    "tick": 0,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 4,
+    "length": 825,
+    "offset": 4020,
+    "phase": null,
+    "port": "observations",
+    "source": "inputs.observations",
+    "step": "estimate",
+    "tick": 1,
+    "type": "pmp.observation-batch"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 5,
+    "length": 2406,
+    "offset": 4845,
+    "phase": null,
+    "port": "prior",
+    "source": "predict.predictions",
+    "step": "estimate",
+    "tick": 1,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 6,
+    "length": 488,
+    "offset": 7251,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "estimate",
+    "tick": 1,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 7,
+    "length": 486,
+    "offset": 7739,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "predict",
+    "tick": 1,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 8,
+    "length": 2411,
+    "offset": 8225,
+    "phase": null,
+    "port": "predictions",
+    "source": "predict.predictions",
+    "step": "predict",
+    "tick": 1,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 9,
+    "length": 825,
+    "offset": 10636,
+    "phase": null,
+    "port": "observations",
+    "source": "inputs.observations",
+    "step": "estimate",
+    "tick": 2,
+    "type": "pmp.observation-batch"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 10,
+    "length": 2405,
+    "offset": 11461,
+    "phase": null,
+    "port": "prior",
+    "source": "predict.predictions",
+    "step": "estimate",
+    "tick": 2,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 11,
+    "length": 488,
+    "offset": 13866,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "estimate",
+    "tick": 2,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 12,
+    "length": 486,
+    "offset": 14354,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "predict",
+    "tick": 2,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 13,
+    "length": 2409,
+    "offset": 14840,
+    "phase": null,
+    "port": "predictions",
+    "source": "predict.predictions",
+    "step": "predict",
+    "tick": 2,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 14,
+    "length": 662,
+    "offset": 17249,
+    "phase": null,
+    "port": "observations",
+    "source": "inputs.observations",
+    "step": "estimate",
+    "tick": 3,
+    "type": "pmp.observation-batch"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 15,
+    "length": 2403,
+    "offset": 17911,
+    "phase": null,
+    "port": "prior",
+    "source": "predict.predictions",
+    "step": "estimate",
+    "tick": 3,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 16,
+    "length": 488,
+    "offset": 20314,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "estimate",
+    "tick": 3,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 17,
+    "length": 486,
+    "offset": 20802,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "predict",
+    "tick": 3,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 18,
+    "length": 2403,
+    "offset": 21288,
+    "phase": null,
+    "port": "predictions",
+    "source": "predict.predictions",
+    "step": "predict",
+    "tick": 3,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 19,
+    "length": 662,
+    "offset": 23691,
+    "phase": null,
+    "port": "observations",
+    "source": "inputs.observations",
+    "step": "estimate",
+    "tick": 4,
+    "type": "pmp.observation-batch"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 20,
+    "length": 2397,
+    "offset": 24353,
+    "phase": null,
+    "port": "prior",
+    "source": "predict.predictions",
+    "step": "estimate",
+    "tick": 4,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 21,
+    "length": 488,
+    "offset": 26750,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "estimate",
+    "tick": 4,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 22,
+    "length": 486,
+    "offset": 27238,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "predict",
+    "tick": 4,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 23,
+    "length": 2402,
+    "offset": 27724,
+    "phase": null,
+    "port": "predictions",
+    "source": "predict.predictions",
+    "step": "predict",
+    "tick": 4,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 24,
+    "length": 822,
+    "offset": 30126,
+    "phase": null,
+    "port": "observations",
+    "source": "inputs.observations",
+    "step": "estimate",
+    "tick": 5,
+    "type": "pmp.observation-batch"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 25,
+    "length": 2396,
+    "offset": 30948,
+    "phase": null,
+    "port": "prior",
+    "source": "predict.predictions",
+    "step": "estimate",
+    "tick": 5,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 26,
+    "length": 484,
+    "offset": 33344,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "estimate",
+    "tick": 5,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 27,
+    "length": 482,
+    "offset": 33828,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "predict",
+    "tick": 5,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 28,
+    "length": 2400,
+    "offset": 34310,
+    "phase": null,
+    "port": "predictions",
+    "source": "predict.predictions",
+    "step": "predict",
+    "tick": 5,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 29,
+    "length": 825,
+    "offset": 36710,
+    "phase": null,
+    "port": "observations",
+    "source": "inputs.observations",
+    "step": "estimate",
+    "tick": 6,
+    "type": "pmp.observation-batch"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 30,
+    "length": 2394,
+    "offset": 37535,
+    "phase": null,
+    "port": "prior",
+    "source": "predict.predictions",
+    "step": "estimate",
+    "tick": 6,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 31,
+    "length": 488,
+    "offset": 39929,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "estimate",
+    "tick": 6,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 32,
+    "length": 486,
+    "offset": 40417,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "predict",
+    "tick": 6,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 33,
+    "length": 2406,
+    "offset": 40903,
+    "phase": null,
+    "port": "predictions",
+    "source": "predict.predictions",
+    "step": "predict",
+    "tick": 6,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 34,
+    "length": 661,
+    "offset": 43309,
+    "phase": null,
+    "port": "observations",
+    "source": "inputs.observations",
+    "step": "estimate",
+    "tick": 7,
+    "type": "pmp.observation-batch"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 35,
+    "length": 2400,
+    "offset": 43970,
+    "phase": null,
+    "port": "prior",
+    "source": "predict.predictions",
+    "step": "estimate",
+    "tick": 7,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 36,
+    "length": 487,
+    "offset": 46370,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "estimate",
+    "tick": 7,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 37,
+    "length": 485,
+    "offset": 46857,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "predict",
+    "tick": 7,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 38,
+    "length": 2414,
+    "offset": 47342,
+    "phase": null,
+    "port": "predictions",
+    "source": "predict.predictions",
+    "step": "predict",
+    "tick": 7,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 39,
+    "length": 679,
+    "offset": 49756,
+    "phase": null,
+    "port": "observations",
+    "source": "inputs.observations",
+    "step": "estimate",
+    "tick": 8,
+    "type": "pmp.observation-batch"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 40,
+    "length": 2408,
+    "offset": 50435,
+    "phase": null,
+    "port": "prior",
+    "source": "predict.predictions",
+    "step": "estimate",
+    "tick": 8,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 41,
+    "length": 487,
+    "offset": 52843,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "estimate",
+    "tick": 8,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 42,
+    "length": 485,
+    "offset": 53330,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "predict",
+    "tick": 8,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 43,
+    "length": 2415,
+    "offset": 53815,
+    "phase": null,
+    "port": "predictions",
+    "source": "predict.predictions",
+    "step": "predict",
+    "tick": 8,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 44,
+    "length": 827,
+    "offset": 56230,
+    "phase": null,
+    "port": "observations",
+    "source": "inputs.observations",
+    "step": "estimate",
+    "tick": 9,
+    "type": "pmp.observation-batch"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 45,
+    "length": 2409,
+    "offset": 57057,
+    "phase": null,
+    "port": "prior",
+    "source": "predict.predictions",
+    "step": "estimate",
+    "tick": 9,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 46,
+    "length": 488,
+    "offset": 59466,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "estimate",
+    "tick": 9,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 47,
+    "length": 486,
+    "offset": 59954,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "predict",
+    "tick": 9,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 48,
+    "length": 2420,
+    "offset": 60440,
+    "phase": null,
+    "port": "predictions",
+    "source": "predict.predictions",
+    "step": "predict",
+    "tick": 9,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 49,
+    "length": 834,
+    "offset": 62860,
+    "phase": null,
+    "port": "observations",
+    "source": "inputs.observations",
+    "step": "estimate",
+    "tick": 10,
+    "type": "pmp.observation-batch"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 50,
+    "length": 2415,
+    "offset": 63694,
+    "phase": null,
+    "port": "prior",
+    "source": "predict.predictions",
+    "step": "estimate",
+    "tick": 10,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 51,
+    "length": 493,
+    "offset": 66109,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "estimate",
+    "tick": 10,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 52,
+    "length": 491,
+    "offset": 66602,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "predict",
+    "tick": 10,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 53,
+    "length": 2424,
+    "offset": 67093,
+    "phase": null,
+    "port": "predictions",
+    "source": "predict.predictions",
+    "step": "predict",
+    "tick": 10,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 54,
+    "length": 670,
+    "offset": 69517,
+    "phase": null,
+    "port": "observations",
+    "source": "inputs.observations",
+    "step": "estimate",
+    "tick": 11,
+    "type": "pmp.observation-batch"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 55,
+    "length": 2418,
+    "offset": 70187,
+    "phase": null,
+    "port": "prior",
+    "source": "predict.predictions",
+    "step": "estimate",
+    "tick": 11,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 56,
+    "length": 492,
+    "offset": 72605,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "estimate",
+    "tick": 11,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "in",
+    "idx": 57,
+    "length": 490,
+    "offset": 73097,
+    "phase": null,
+    "port": "state",
+    "source": "estimate.state",
+    "step": "predict",
+    "tick": 11,
+    "type": "example.state-estimate"
+   },
+   "kind": "message"
+  },
+  {
+   "entry": {
+    "direction": "out",
+    "idx": 58,
+    "length": 2426,
+    "offset": 73587,
+    "phase": null,
+    "port": "predictions",
+    "source": "predict.predictions",
+    "step": "predict",
+    "tick": 11,
+    "type": "pmp.prediction-set"
+   },
+   "kind": "message"
+  },
+  {
+   "kind": "status",
+   "snapshot": {
+    "format_version": "0.1.0",
+    "generated_at": "2026-12-01T23:48:10.054751000Z",
+    "kind": "status-snapshot",
+    "pid": 25650,
+    "runtime_version": "0.2.0",
+    "steps": [
+     {
+      "cancelled": 0,
+      "failed": 0,
+      "invocations": 12,
+      "last_duration_ns": 49375,
+      "last_error": null,
+      "last_invocation_at": "2026-12-01T23:48:10.052119000Z",
+      "last_success_at": "2026-12-01T23:48:10.052119000Z",
+      "max_duration_ns": 64666,
+      "mean_duration_ns": 54621.583333333336,
+      "min_duration_ns": 49375,
+      "module_name": "example-estimator",
+      "module_version": "0.1.0",
+      "state": "destroyed",
+      "step": "estimate",
+      "succeeded": 12,
+      "timed_out": 0,
+      "total_duration_ns": 655459
+     },
+     {
+      "cancelled": 0,
+      "failed": 0,
+      "invocations": 12,
+      "last_duration_ns": 48042,
+      "last_error": null,
+      "last_invocation_at": "2026-12-01T23:48:10.052338000Z",
+      "last_success_at": "2026-12-01T23:48:10.052338000Z",
+      "max_duration_ns": 62625,
+      "mean_duration_ns": 51510.416666666664,
+      "min_duration_ns": 47666,
+      "module_name": "example-predictor",
+      "module_version": "0.1.0",
+      "state": "destroyed",
+      "step": "predict",
+      "succeeded": 12,
+      "timed_out": 0,
+      "total_duration_ns": 618125
+     }
+    ],
+    "workflow": {
+     "current_tick": 11,
+     "fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+     "health": "healthy",
+     "last_error": null,
+     "last_tick_duration_ns": 481000,
+     "logical_time": 12.0,
+     "name": "example.estimate-predict",
+     "started_at": "2026-12-01T23:48:10.039176000Z",
+     "state": "completed",
+     "ticks_completed": 12,
+     "uptime_ns": 14771292,
+     "version": "0.1.0"
+    }
+   }
+  }
+ ],
+ "final": {
+  "active": {
+   "kind": "active",
+   "phase": "finished",
+   "step": null,
+   "tick": 11
+  },
+  "error": null,
+  "finished_at": "2026-12-01T23:48:10.052447000Z",
+  "has_timings": false,
+  "log_count": 65,
+  "message_count": 59,
+  "schedule": [
+   "estimate",
+   "predict"
+  ],
+  "started_at": "2026-12-01T23:48:10.039181000Z",
+  "state": "completed",
+  "status": {
+   "format_version": "0.1.0",
+   "generated_at": "2026-12-01T23:48:10.054751000Z",
+   "kind": "status-snapshot",
+   "pid": 25650,
+   "runtime_version": "0.2.0",
+   "steps": [
+    {
+     "cancelled": 0,
+     "failed": 0,
+     "invocations": 12,
+     "last_duration_ns": 49375,
+     "last_error": null,
+     "last_invocation_at": "2026-12-01T23:48:10.052119000Z",
+     "last_success_at": "2026-12-01T23:48:10.052119000Z",
+     "max_duration_ns": 64666,
+     "mean_duration_ns": 54621.583333333336,
+     "min_duration_ns": 49375,
+     "module_name": "example-estimator",
+     "module_version": "0.1.0",
+     "state": "destroyed",
+     "step": "estimate",
+     "succeeded": 12,
+     "timed_out": 0,
+     "total_duration_ns": 655459
+    },
+    {
+     "cancelled": 0,
+     "failed": 0,
+     "invocations": 12,
+     "last_duration_ns": 48042,
+     "last_error": null,
+     "last_invocation_at": "2026-12-01T23:48:10.052338000Z",
+     "last_success_at": "2026-12-01T23:48:10.052338000Z",
+     "max_duration_ns": 62625,
+     "mean_duration_ns": 51510.416666666664,
+     "min_duration_ns": 47666,
+     "module_name": "example-predictor",
+     "module_version": "0.1.0",
+     "state": "destroyed",
+     "step": "predict",
+     "succeeded": 12,
+     "timed_out": 0,
+     "total_duration_ns": 618125
+    }
+   ],
+   "workflow": {
+    "current_tick": 11,
+    "fingerprint": "dfaf237c95ce32568ada968634077045753ecc952e365476a9b89d797e99c801",
+    "health": "healthy",
+    "last_error": null,
+    "last_tick_duration_ns": 481000,
+    "logical_time": 12.0,
+    "name": "example.estimate-predict",
+    "started_at": "2026-12-01T23:48:10.039176000Z",
+    "state": "completed",
+    "ticks_completed": 12,
+    "uptime_ns": 14771292,
+    "version": "0.1.0"
+   }
+  },
+  "steps": {
+   "estimate": {
+    "count": 12,
+    "max_ns": 64666,
+    "min_ns": 49375,
+    "module": "example-estimator@0.1.0",
+    "total_ns": 655459
+   },
+   "predict": {
+    "count": 12,
+    "max_ns": 62625,
+    "min_ns": 47666,
+    "module": "example-predictor@0.1.0",
+    "total_ns": 618125
+   }
+  },
+  "ticks": [
+   {
+    "duration_ns": 1146417,
+    "invocations": [
+     {
+      "duration_ns": 58334,
+      "module": "example-estimator@0.1.0",
+      "rel_end_ns": 15514000,
+      "step": "estimate"
+     },
+     {
+      "duration_ns": 62625,
+      "module": "example-predictor@0.1.0",
+      "rel_end_ns": 15780000,
+      "step": "predict"
+     }
+    ],
+    "logical_time": 1.0,
+    "rel_end_ns": 15875000,
+    "tick": 0
+   },
+   {
+    "duration_ns": 553583,
+    "invocations": [
+     {
+      "duration_ns": 64666,
+      "module": "example-estimator@0.1.0",
+      "rel_end_ns": 16097000,
+      "step": "estimate"
+     },
+     {
+      "duration_ns": 55250,
+      "module": "example-predictor@0.1.0",
+      "rel_end_ns": 16365000,
+      "step": "predict"
+     }
+    ],
+    "logical_time": 2.0,
+    "rel_end_ns": 16441000,
+    "tick": 1
+   },
+   {
+    "duration_ns": 519458,
+    "invocations": [
+     {
+      "duration_ns": 56292,
+      "module": "example-estimator@0.1.0",
+      "rel_end_ns": 16646000,
+      "step": "estimate"
+     },
+     {
+      "duration_ns": 50667,
+      "module": "example-predictor@0.1.0",
+      "rel_end_ns": 16901000,
+      "step": "predict"
+     }
+    ],
+    "logical_time": 3.0,
+    "rel_end_ns": 16973000,
+    "tick": 2
+   },
+   {
+    "duration_ns": 533042,
+    "invocations": [
+     {
+      "duration_ns": 52750,
+      "module": "example-estimator@0.1.0",
+      "rel_end_ns": 17161000,
+      "step": "estimate"
+     },
+     {
+      "duration_ns": 51583,
+      "module": "example-predictor@0.1.0",
+      "rel_end_ns": 17418000,
+      "step": "predict"
+     }
+    ],
+    "logical_time": 4.0,
+    "rel_end_ns": 17516000,
+    "tick": 3
+   },
+   {
+    "duration_ns": 519750,
+    "invocations": [
+     {
+      "duration_ns": 54125,
+      "module": "example-estimator@0.1.0",
+      "rel_end_ns": 17704000,
+      "step": "estimate"
+     },
+     {
+      "duration_ns": 49125,
+      "module": "example-predictor@0.1.0",
+      "rel_end_ns": 17971000,
+      "step": "predict"
+     }
+    ],
+    "logical_time": 5.0,
+    "rel_end_ns": 18046000,
+    "tick": 4
+   },
+   {
+    "duration_ns": 510750,
+    "invocations": [
+     {
+      "duration_ns": 55000,
+      "module": "example-estimator@0.1.0",
+      "rel_end_ns": 18246000,
+      "step": "estimate"
+     },
+     {
+      "duration_ns": 52125,
+      "module": "example-predictor@0.1.0",
+      "rel_end_ns": 18499000,
+      "step": "predict"
+     }
+    ],
+    "logical_time": 6.0,
+    "rel_end_ns": 18568000,
+    "tick": 5
+   },
+   {
+    "duration_ns": 497667,
+    "invocations": [
+     {
+      "duration_ns": 56875,
+      "module": "example-estimator@0.1.0",
+      "rel_end_ns": 18766000,
+      "step": "estimate"
+     },
+     {
+      "duration_ns": 47666,
+      "module": "example-predictor@0.1.0",
+      "rel_end_ns": 19012000,
+      "step": "predict"
+     }
+    ],
+    "logical_time": 7.0,
+    "rel_end_ns": 19076000,
+    "tick": 6
+   },
+   {
+    "duration_ns": 494500,
+    "invocations": [
+     {
+      "duration_ns": 53417,
+      "module": "example-estimator@0.1.0",
+      "rel_end_ns": 19261000,
+      "step": "estimate"
+     },
+     {
+      "duration_ns": 50750,
+      "module": "example-predictor@0.1.0",
+      "rel_end_ns": 19513000,
+      "step": "predict"
+     }
+    ],
+    "logical_time": 8.0,
+    "rel_end_ns": 19580000,
+    "tick": 7
+   },
+   {
+    "duration_ns": 493417,
+    "invocations": [
+     {
+      "duration_ns": 50834,
+      "module": "example-estimator@0.1.0",
+      "rel_end_ns": 19767000,
+      "step": "estimate"
+     },
+     {
+      "duration_ns": 54417,
+      "module": "example-predictor@0.1.0",
+      "rel_end_ns": 20020000,
+      "step": "predict"
+     }
+    ],
+    "logical_time": 9.0,
+    "rel_end_ns": 20083000,
+    "tick": 8
+   },
+   {
+    "duration_ns": 495250,
+    "invocations": [
+     {
+      "duration_ns": 52208,
+      "module": "example-estimator@0.1.0",
+      "rel_end_ns": 20277000,
+      "step": "estimate"
+     },
+     {
+      "duration_ns": 48084,
+      "module": "example-predictor@0.1.0",
+      "rel_end_ns": 20524000,
+      "step": "predict"
+     }
+    ],
+    "logical_time": 10.0,
+    "rel_end_ns": 20589000,
+    "tick": 9
+   },
+   {
+    "duration_ns": 497166,
+    "invocations": [
+     {
+      "duration_ns": 51583,
+      "module": "example-estimator@0.1.0",
+      "rel_end_ns": 20782000,
+      "step": "estimate"
+     },
+     {
+      "duration_ns": 47791,
+      "module": "example-predictor@0.1.0",
+      "rel_end_ns": 21035000,
+      "step": "predict"
+     }
+    ],
+    "logical_time": 11.0,
+    "rel_end_ns": 21097000,
+    "tick": 10
+   },
+   {
+    "duration_ns": 481000,
+    "invocations": [
+     {
+      "duration_ns": 49375,
+      "module": "example-estimator@0.1.0",
+      "rel_end_ns": 21282000,
+      "step": "estimate"
+     },
+     {
+      "duration_ns": 48042,
+      "module": "example-predictor@0.1.0",
+      "rel_end_ns": 21529000,
+      "step": "predict"
+     }
+    ],
+    "logical_time": 12.0,
+    "rel_end_ns": 21591000,
+    "tick": 11
+   }
+  ]
+ },
+ "initial": {
+  "active": {
+   "kind": "active",
+   "phase": "idle",
+   "step": null,
+   "tick": null
+  },
+  "error": null,
+  "finished_at": null,
+  "has_timings": false,
+  "log_count": 0,
+  "message_count": 0,
+  "schedule": [
+   "estimate",
+   "predict"
+  ],
+  "started_at": null,
+  "state": "created",
+  "status": null,
+  "steps": {
+   "estimate": {
+    "count": 0,
+    "max_ns": null,
+    "min_ns": null,
+    "module": null,
+    "total_ns": 0
+   },
+   "predict": {
+    "count": 0,
+    "max_ns": null,
+    "min_ns": null,
+    "module": null,
+    "total_ns": 0
+   }
+  },
+  "ticks": []
+ }
+}

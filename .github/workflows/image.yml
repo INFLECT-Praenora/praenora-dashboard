@@ -1,0 +1,68 @@
+# Tags a release's container image once the release is published (AGENTS.md#releasing).
+#
+# The Build workflow, run with publish, pushes the image of the commit it built as
+# ghcr.io/<repository>:sha-<commit> and drafts the release v<version>. Publishing the draft creates
+# the tag on that commit and runs this workflow, which checks that the candidate image carries the
+# version and gives the same image (the same digest) the names <version>, <major>.<minor> and, when
+# the release is the repository's latest, latest.
+
+name: Image
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Tag the release image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Tag the candidate image with the version
+        run: |
+          version="${TAG#v}"
+          if ! [[ "$TAG" == "v$version" && "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The release's tag is '$TAG', not v<X.Y.Z>"
+            exit 1
+          fi
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          candidate="$image:sha-$GITHUB_SHA"
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          if ! docker pull --platform linux/amd64 "$candidate"; then
+            echo "::error::No candidate image $candidate: was v$version drafted by the Build" \
+                "workflow with publish?"
+            exit 1
+          fi
+          label=$(docker image inspect "$candidate" \
+              --format '{{index .Config.Labels "org.opencontainers.image.version"}}')
+          if [ "$label" != "$version" ]; then
+            echo "::error::$candidate is labelled version '$label', not $version"
+            exit 1
+          fi
+          tags=(--tag "$image:$version" --tag "$image:${version%.*}")
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [ "$latest" = "$TAG" ]; then
+            tags+=(--tag "$image:latest")
+          fi
+          # A copy of the candidate's manifest, not a new index around it: the same digest.
+          docker buildx imagetools create --prefer-index=false "${tags[@]}" "$candidate"
+          want=$(docker buildx imagetools inspect --raw "$candidate" | sha256sum)
+          got=$(docker buildx imagetools inspect --raw "$image:$version" | sha256sum)
+          if [ "$want" != "$got" ]; then
+            echo "::error::$image:$version is not the candidate's manifest"
+            exit 1
+          fi
+          docker logout ghcr.io
+          echo "Tagged $candidate as ${tags[*]}"

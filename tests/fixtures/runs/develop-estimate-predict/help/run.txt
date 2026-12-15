@@ -1,0 +1,53 @@
+usage: praenora run <config.yaml> [--ticks N] [--seed S] [--output-dir D] [--overwrite]
+                    [--trace] [--trace-timings] [--status-file F] [--isolation in-process|process]
+                    [--log-level L] [--log-format text|json]
+                    [--log-file F]
+                    [--listen ADDR [--token-file F] [--read-token-file F]
+                     [--allow-host H]... [--address-file F]]
+
+Validates the configuration and runs the workflow until its ticks are complete, its replay
+inputs are exhausted, a step fails or a signal stops it (SIGINT or SIGTERM, such as Ctrl+C;
+a second one ends the process at once; one that the tool started with ignored, as for a
+command run in the background by a shell, stays ignored). Prints the run fingerprint, the
+ticks completed and the output directory.
+With --listen, the control API serves the run, as run 1, from before it starts until it is
+over: its status, metrics, run record and outputs, and POST /v0/runs/1/stop.
+Exit codes: 0 completed, 130 stopped, otherwise the failure's (for example 1 for a step that
+failed, 5 for a timeout, 3 when the configuration is invalid).
+
+  --ticks N              run N ticks
+  --seed S               the run seed (0 to 2^53-1)
+  --output-dir D         write the run record, the outputs and the trace to D
+  --overwrite            replace an earlier run in the output directory
+  --trace                trace every message and service lookup to
+                         <output-dir>/trace/messages.jsonl
+  --trace-timings        write a timing profile of the run, where its time went, to
+                         <output-dir>/trace/timings.json (opens in ui.perfetto.dev)
+  --status-file F        keep a status file at F, in place of the configuration's;
+                         "" for none
+  --isolation M          in-process or process: where every step's module instance
+                         runs, in place of the configuration's: in this process, or in
+                         a module host, a process of its own
+  --log-level, --log-format, --log-file
+                         the run's logging; they win over PRAENORA_LOG_LEVEL,
+                         PRAENORA_LOG_FORMAT and the configuration
+  --listen ADDR          serve the control API on ADDR: unix:<path> (POSIX), <IPv4>:<port>
+                         or [<IPv6>]:<port>, port 0 letting the system choose; host
+                         names are refused
+  --token-file F         the token of the read and control scopes, on the first line of F
+                         (a TCP listener; F readable by its owner only)
+  --read-token-file F    the token of the read scope only, likewise
+  --allow-host H         a name the Host header of a TCP request may give (repeatable)
+  --address-file F       write the address listened on, with its port, to F
+
+options of every command:
+  --json                 print exactly one JSON document on standard output:
+                         {"ok": true, "result": ...} or
+                         {"ok": false, "error": ..., "diagnostics": [...]}
+  --module-path P        search P for modules first (repeatable)
+  --provider-path P      search P for service providers first (repeatable)
+  --catalog-path P       add the catalog entries in P (repeatable)
+  --log-level L          trace, debug, info, warn, error, critical or off
+  --log-format F         text or json
+  --log-file F           also log to file F
+  -h, --help             print the usage

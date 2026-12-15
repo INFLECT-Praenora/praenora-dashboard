@@ -1,0 +1,38 @@
+usage: praenora run <config.yaml> [--ticks N] [--seed S] [--output-dir D] [--overwrite]
+                    [--trace] [--status-file F] [--isolation in-process|process]
+                    [--log-level L] [--log-format text|json]
+                    [--log-file F]
+
+Validates the configuration and runs the workflow until its ticks are complete, its replay
+inputs are exhausted, a step fails or a signal stops it (SIGINT or SIGTERM, such as Ctrl+C;
+a second one ends the process at once; one that the tool started with ignored, as for a
+command run in the background by a shell, stays ignored). Prints the run fingerprint, the
+ticks completed and the output directory.
+Exit codes: 0 completed, 130 stopped, otherwise the failure's (for example 1 for a step that
+failed, 5 for a timeout, 3 when the configuration is invalid).
+
+  --ticks N              run N ticks
+  --seed S               the run seed (0 to 2^53-1)
+  --output-dir D         write the run record, the outputs and the trace to D
+  --overwrite            replace an earlier run in the output directory
+  --trace                trace every message and service lookup to
+                         <output-dir>/trace/messages.jsonl
+  --status-file F        keep a status file at F
+  --isolation M          in-process or process: where every step's module instance
+                         runs, in place of the configuration's: in this process, or in
+                         a module host, a process of its own
+  --log-level, --log-format, --log-file
+                         the run's logging; they win over PRAENORA_LOG_LEVEL,
+                         PRAENORA_LOG_FORMAT and the configuration
+
+options of every command:
+  --json                 print exactly one JSON document on standard output:
+                         {"ok": true, "result": ...} or
+                         {"ok": false, "error": ..., "diagnostics": [...]}
+  --module-path P        search P for modules first (repeatable)
+  --provider-path P      search P for service providers first (repeatable)
+  --catalog-path P       add the catalog entries in P (repeatable)
+  --log-level L          trace, debug, info, warn, error, critical or off
+  --log-format F         text or json
+  --log-file F           also log to file F
+  -h, --help             print the usage

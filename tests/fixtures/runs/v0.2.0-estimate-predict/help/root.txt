@@ -1,0 +1,36 @@
+usage: praenora <command> [arguments] [options]
+
+commands:
+  version                versions of the runtime, SDK, protocol, ABI and document formats
+  validate <config.yaml> check a workflow configuration without running it
+  validate --document F  check any Praenora document against the schema of its kind
+  modules list           the modules on the module search paths
+  modules inspect <name>[@<version>]
+                         one module, as discovery resolves it
+  modules check <manifest.pmm.json>
+                         the contract checks of a module
+  providers list         the service providers on the provider search paths
+  graph <config.yaml> | --workflow <name>@<version>
+                         a workflow definition's graph: text, json, dot or asyncapi
+  run <config.yaml>      run a workflow
+  status <status.json>   print the status file of a run
+  catalog list | catalog show <id>@<version>
+                         the protocol catalog's entries
+  schema list | schema show <kind>
+                         the embedded document schemas
+
+Run 'praenora <command> --help' for the arguments and options of a command.
+Exit codes: 0 ok, 1 execution failed, 2 usage, 3 validation, 4 load, 5 timeout,
+70 internal, 74 I/O, 130 interrupted or stopped.
+
+options of every command:
+  --json                 print exactly one JSON document on standard output:
+                         {"ok": true, "result": ...} or
+                         {"ok": false, "error": ..., "diagnostics": [...]}
+  --module-path P        search P for modules first (repeatable)
+  --provider-path P      search P for service providers first (repeatable)
+  --catalog-path P       add the catalog entries in P (repeatable)
+  --log-level L          trace, debug, info, warn, error, critical or off
+  --log-format F         text or json
+  --log-file F           also log to file F
+  -h, --help             print the usage

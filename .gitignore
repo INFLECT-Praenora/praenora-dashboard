@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.pyright/
+dist/
+build/
+*.egg-info/
+
+# Built frontend (served by the server)
+src/praenora_dashboard/static/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/*.tsbuildinfo
+
+# Local dashboard data (when --data-dir points inside the repo)
+.praenora-dashboard/
+
+# Agent and IDE state
+.idea/
+.claude/settings.local.json
+.superpowers/
+graphify-out/
+
+# OS
+.DS_Store

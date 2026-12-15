@@ -1,0 +1,5 @@
+# The image is built from the packages (Dockerfile): only the wheel and the lock go in the context.
+*
+!dist/*.whl
+!pyproject.toml
+!uv.lock

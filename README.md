@@ -1,2 +1,89 @@
 # praenora-dashboard
-Praenora runtime dashboard
+
+An interactive dashboard for the [Praenora runtime](https://github.com/INFLECT-Praenora/praenora-runtime):
+pick a workflow configuration, run it on a chosen runtime build, watch it live (workflow graph
+with the executing step, tick and step timings, logs, the data moving between modules), and
+reload finished runs to replay them with pause, step and inspection. Layouts of panels can be
+customized, saved and loaded.
+
+It is a server (Python, FastAPI) with a browser client (React), installed from a wheel or run as
+a [container image](#container-image).
+
+## Quick start
+
+Each [release](https://github.com/INFLECT-Praenora/praenora-dashboard/releases) has a wheel
+holding the server and the built client, with a `.sha256` file beside it. With
+[uv](https://docs.astral.sh/uv/):
+
+```sh
+shasum -a 256 -c praenora_dashboard-<version>-py3-none-any.whl.sha256
+uv tool install ./praenora_dashboard-<version>-py3-none-any.whl
+praenora-dashboard serve   # http://127.0.0.1:8765
+```
+
+From a checkout (uv and Node.js 22+):
+
+```sh
+make setup
+make serve                 # http://127.0.0.1:8765
+```
+
+Then, in the dashboard: add a runtime (install a release, or register a local build directory),
+add a workspace (a directory of workflow configurations and the module search paths they need),
+pick a configuration and launch it. A release from v0.3.0 can be installed *with examples*: the
+Runtimes panel then offers its example workflows as a workspace (*Add examples workspace*). Runs
+on a runtime's own control-API server (`praenora serve`, `praenora run --listen`) can be followed
+too: *Runs → Attach to a runtime server*.
+
+The panels (drag their tabs to rearrange; *Layout* saves, loads, exports and resets arrangements):
+
+| Panel | Shows |
+|---|---|
+| Runs, Launch, Runtimes | run history, import and attach; launching with overrides; runtime builds and releases |
+| Workflow | the graph with ports and delays; the executing step live, the cursor's step in replay |
+| Data | the messages into and out of the selected step or edge at the cursor's tick (JSON, table, series) |
+| Steps | per-step state, call counts, failures and durations |
+| Tick timing, Step timing, Timeline | tick durations by step, per-step durations and distributions, time by part (runtime v0.3.0 and later), a Gantt of the ticks at the cursor (from logs, or the timing profile) |
+| Logs | the run's log records, filtered by level, tick and text |
+
+Replay: space plays and pauses, ← and → step (shift for 10), the slider scrubs. A live run can be
+paused and stepped back through while it keeps running; *live* returns to following it.
+
+`praenora-dashboard serve --help` lists the options (`--host`, `--port`, `--data-dir`,
+`--token`, `--allow-host`). Without a token the server answers only requests addressed to a
+loopback name (or one given with `--allow-host`), and it refuses to listen beyond loopback unless
+`--insecure` is given: whoever can reach it can run programs on the machine.
+
+## Container image
+
+The image `ghcr.io/inflect-praenora/praenora-dashboard` (linux/amd64) serves the dashboard on port
+8765, keeps its runtimes, runs and database in the volume `/data`, and registers workspaces only
+under `/workspaces`, where you mount them. Listening beyond the container's loopback, it needs a
+token, which the browser asks for once:
+
+```sh
+docker run --rm -p 127.0.0.1:8765:8765 -v praenora-data:/data \
+  -v ~/my-workflows:/workspaces/my-workflows:ro \
+  -e PRAENORA_DASHBOARD_TOKEN=$(openssl rand -hex 16) \
+  ghcr.io/inflect-praenora/praenora-dashboard:<version>
+```
+
+Arguments after the image are added to `serve`'s: `--insecure` instead of the token, when only
+this machine can reach the port (`-p 127.0.0.1:…`). Built from a checkout: `make image`, then
+`make try-image` checks it.
+
+Differences from a local install:
+
+- **Paths are the container's**: the folder picker and path fields show `/workspaces/...` and
+  `/data`; only what you mount is there.
+- **Runtimes are Linux x86_64 releases**, installed from the Runtimes panel into `/data`: a local
+  macOS or Windows build of the runtime cannot be registered.
+- **A runtime server on the host** (*Attach*) is at `http://host.docker.internal:<port>` (Docker
+  Desktop) or, on Linux, reachable with `--network host`.
+- **Files**: the server runs as uid 1000; on Linux, give `--user $(id -u):$(id -g)` to write
+  into bind mounts as yourself. Without `-v …:/data`, runtimes and runs go with the container.
+- **Speed**: native on x86_64 Linux; slower on Docker Desktop's bind mounts; emulated, and much
+  slower, on Apple silicon or other ARM machines, where the wheel and the runtime's native
+  archive are the better choice.
+
+See [AGENTS.md](AGENTS.md) for development.

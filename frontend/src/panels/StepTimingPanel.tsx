@@ -73,7 +73,7 @@ function build(summary: Summary, mode: Mode): EChartsOption | string {
   }
   const steps = summary.status?.steps.filter((s) => s.timings?.invocations) ?? [];
   if (steps.length === 0) {
-    return "Time by part needs a runtime whose status snapshots carry timings (the next release; a local build of develop).";
+    return "Time by part needs a runtime whose status snapshots carry timings (v0.3.0 and later).";
   }
   return {
     ...base,

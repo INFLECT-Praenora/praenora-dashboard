@@ -1,4 +1,4 @@
-// Bars for the timeline panel: from log events (every runtime) or the timing profile (develop+).
+// Bars for the timeline panel: from log events (every runtime) or the timing profile (runtime v0.3.0+).
 import type { Summary, TimingProfile } from "../api/types";
 import { fmtNs, OTHER, SERIES, stepColor } from "../components/theme";
 

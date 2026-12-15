@@ -36,5 +36,5 @@ API (praenora serve, run --listen). Each archive has an examples archive beside 
 version = "0.2.0+develop"
 status = "supported"
 fixtures = ["develop-estimate-predict"]
-notes = """Next release in development (develop branch, still reports 0.2.0). Adds praenora.-prefixed \
-log attributes, status timings, the timing profile and the control API."""
+notes = """Builds of the develop branch between the 0.2.0 and 0.3.0 releases (they report 0.2.0). \
+Adds praenora.-prefixed log attributes, status timings, the timing profile and the control API."""

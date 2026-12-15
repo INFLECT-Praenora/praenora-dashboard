@@ -6,23 +6,34 @@ with the executing step, tick and step timings, logs, the data moving between mo
 reload finished runs to replay them with pause, step and inspection. Layouts of panels can be
 customized, saved and loaded.
 
-It is a server (Python, FastAPI) with a browser client (React). It runs locally for now and is
-built to be deployed remotely later.
+It is a server (Python, FastAPI) with a browser client (React), installed from a wheel or run as
+a [container image](#container-image).
 
 ## Quick start
 
-Requires [uv](https://docs.astral.sh/uv/) and Node.js 22+.
+Each [release](https://github.com/INFLECT-Praenora/praenora-dashboard/releases) has a wheel
+holding the server and the built client, with a `.sha256` file beside it. With
+[uv](https://docs.astral.sh/uv/):
+
+```sh
+shasum -a 256 -c praenora_dashboard-<version>-py3-none-any.whl.sha256
+uv tool install ./praenora_dashboard-<version>-py3-none-any.whl
+praenora-dashboard serve   # http://127.0.0.1:8765
+```
+
+From a checkout (uv and Node.js 22+):
 
 ```sh
 make setup
-make serve            # http://127.0.0.1:8765
+make serve                 # http://127.0.0.1:8765
 ```
 
 Then, in the dashboard: add a runtime (install a release, or register a local build directory),
 add a workspace (a directory of workflow configurations and the module search paths they need),
 pick a configuration and launch it. A release from v0.3.0 can be installed *with examples*: the
-Runtimes panel then offers its example workflows as a workspace (*Add examples workspace*). Runs on a runtime's own control-API server (`praenora serve`,
-`praenora run --listen`) can be followed too: *Runs → Attach to a runtime server*.
+Runtimes panel then offers its example workflows as a workspace (*Add examples workspace*). Runs
+on a runtime's own control-API server (`praenora serve`, `praenora run --listen`) can be followed
+too: *Runs → Attach to a runtime server*.
 
 The panels (drag their tabs to rearrange; *Layout* saves, loads, exports and resets arrangements):
 
@@ -32,7 +43,7 @@ The panels (drag their tabs to rearrange; *Layout* saves, loads, exports and res
 | Workflow | the graph with ports and delays; the executing step live, the cursor's step in replay |
 | Data | the messages into and out of the selected step or edge at the cursor's tick (JSON, table, series) |
 | Steps | per-step state, call counts, failures and durations |
-| Tick timing, Step timing, Timeline | tick durations by step, per-step durations and distributions, time by part (runtime `develop`), a Gantt of the ticks at the cursor (from logs, or the timing profile) |
+| Tick timing, Step timing, Timeline | tick durations by step, per-step durations and distributions, time by part (runtime v0.3.0 and later), a Gantt of the ticks at the cursor (from logs, or the timing profile) |
 | Logs | the run's log records, filtered by level, tick and text |
 
 Replay: space plays and pauses, ← and → step (shift for 10), the slider scrubs. A live run can be

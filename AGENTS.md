@@ -97,7 +97,7 @@ tests/                           pytest; fixtures/ holds captured runs; fakes/ a
   a WebSocket batch carries full records, so very long debug-logged runs grow the server's memory
   and the client's per-batch work. Malformed records are skipped and counted (`LiveRun.malformed`).
 - **Log attributes** are normalized: a leading `praenora.` is stripped from attribute keys
-  (the `develop` runtime prefixes them; v0.2.0 does not).
+  (v0.3.0 and later prefix them; v0.2.0 does not).
 - **Path fields** (local build, run import, workspace root and search paths) are
   `components/PathInput.tsx`: its "…" button opens `components/FolderPicker.tsx`, which browses
   the server's folders through `GET /api/fs/dirs` (paths are the server's, wherever the browser
@@ -148,7 +148,7 @@ Its jobs, which are also its check names:
 
 - **Prepare** reads the version, `project.version` in `pyproject.toml` (`X.Y.Z`). With the input
   `publish`, it stops unless the run is on `main` and the tag `v<version>` does not exist.
-- **Python (ubuntu-24.04)**, **Python (macos-15)**: `uv sync --locked`, ruff, pyright, pytest.
+- **Python (ubuntu-24.04)**, **Python (macos-26)**: `uv sync --locked`, ruff, pyright, pytest.
 - **Frontend**: `npm ci`, eslint, tsc, vitest.
 - **Package**: `make package`; checks that the wheel and the sdist carry the version and the built
   client; installs the wheel alone into a new environment and serves it (`/api/info` reports the

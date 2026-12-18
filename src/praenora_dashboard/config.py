@@ -14,6 +14,7 @@ DEFAULT_PORT = 8765
 TOKEN_ENV = "PRAENORA_DASHBOARD_TOKEN"
 ALLOWED_ROOTS_ENV = "PRAENORA_DASHBOARD_ALLOWED_ROOTS"  # separated by os.pathsep
 GITHUB_TOKEN_ENV = "GITHUB_TOKEN"
+SETTINGS_ENV = "PRAENORA_DASHBOARD_SETTINGS"  # JSON Settings, from `serve --reload` to its worker
 
 
 def default_data_dir() -> Path:

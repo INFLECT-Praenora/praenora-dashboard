@@ -90,10 +90,24 @@ export function TimelinePanel(props: IDockviewPanelProps<Params>) {
           <option value="profile" disabled={!summary?.has_timings}>timing profile</option>
         </select>
         {summary?.has_timings && runId && (
-          <a href={api.timingsFileUrl(runId)} download title="open in ui.perfetto.dev">profile ⤓</a>
+          <button title="open in ui.perfetto.dev" onClick={() => api.timingsFile(runId).then((f) => save(f, `${runId}-timings.json`), setError)}>
+            profile ⤓
+          </button>
         )}
       </div>
       {option ? <Chart option={option} /> : <div className="muted pad">No completed tick at the cursor.</div>}
     </div>
   );
+}
+
+/** Save a file the API sent (fetched with the token) as a download. */
+function save(file: Blob, name: string) {
+  const href = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 60_000); // some browsers read it after click returns
 }

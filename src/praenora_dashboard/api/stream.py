@@ -7,7 +7,7 @@ import contextlib
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from praenora_dashboard.api.auth import websocket_token_ok
+from praenora_dashboard.api.auth import websocket_subprotocol, websocket_token_ok
 from praenora_dashboard.runs.store import RunNotFound
 from praenora_dashboard.services import Services
 
@@ -25,7 +25,7 @@ async def stream(websocket: WebSocket, run_id: str) -> None:
     except RunNotFound:
         await websocket.close(code=4404)
         return
-    await websocket.accept()
+    await websocket.accept(subprotocol=websocket_subprotocol(websocket))
     live = run_id in services.manager.live
 
     async def watch_disconnect() -> None:

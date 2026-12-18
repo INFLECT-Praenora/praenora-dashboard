@@ -27,6 +27,15 @@ def test_token_required(tmp_path: Path) -> None:
     assert response.json()["auth_required"] is True
 
 
+def test_non_ascii_tokens_are_refused_not_errors(tmp_path: Path) -> None:
+    with make_client(tmp_path, token="s3cret") as client:
+        response = client.get("/api/info", headers={"Authorization": "Bearer sécret".encode()})
+    assert response.status_code == 401
+    with make_client(tmp_path / "t", token="sécret") as client:
+        response = client.get("/api/info", headers={"Authorization": "Bearer s3cret"})
+    assert response.status_code == 401
+
+
 def test_foreign_host_headers_are_refused_without_a_token(tmp_path: Path) -> None:
     # DNS rebinding: a page on attacker.example resolving to 127.0.0.1 must not reach the API
     with make_client(tmp_path) as client:

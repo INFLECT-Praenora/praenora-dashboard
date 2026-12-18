@@ -35,10 +35,19 @@ function url(path: string, query?: Query): string {
   return `/api${path}${qs ? `?${qs}` : ""}`;
 }
 
-async function request<T>(method: string, path: string, body?: unknown, query?: Query): Promise<T> {
-  const headers: Record<string, string> = {};
+function authorization(): Record<string, string> {
   const t = token.get();
-  if (t) headers.Authorization = `Bearer ${t}`;
+  return t ? { Authorization: `Bearer ${t}` } : {};
+}
+
+async function failure(response: Response): Promise<ApiError> {
+  const text = await response.text();
+  const doc = text ? JSON.parse(text) : undefined;
+  return new ApiError(response.status, doc?.detail ?? doc ?? response.statusText);
+}
+
+async function request<T>(method: string, path: string, body?: unknown, query?: Query): Promise<T> {
+  const headers = authorization();
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const response = await fetch(url(path, query), {
     method,
@@ -46,10 +55,16 @@ async function request<T>(method: string, path: string, body?: unknown, query?: 
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (response.status === 204) return undefined as T;
+  if (!response.ok) throw await failure(response);
   const text = await response.text();
-  const doc = text ? JSON.parse(text) : undefined;
-  if (!response.ok) throw new ApiError(response.status, doc?.detail ?? doc ?? response.statusText);
-  return doc as T;
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/** A file served by the API, fetched with the token (a plain link would send none). */
+async function file(path: string): Promise<Blob> {
+  const response = await fetch(url(path), { headers: authorization() });
+  if (!response.ok) throw await failure(response);
+  return response.blob();
 }
 
 const get = <T>(path: string, query?: Query) => request<T>("GET", path, undefined, query);
@@ -109,7 +124,7 @@ export const api = {
     get<TraceEntry[]>(`/runs/${id}/messages`, q),
   message: (id: string, idx: number) => get<TraceRecord>(`/runs/${id}/messages/${idx}`),
   timings: (id: string) => get<TimingProfile>(`/runs/${id}/timings`),
-  timingsFileUrl: (id: string) => url(`/runs/${id}/files/timings.json`),
+  timingsFile: (id: string) => file(`/runs/${id}/files/timings.json`),
 
   dirs: (path?: string, base?: string, hidden = false) =>
     get<DirListing>("/fs/dirs", { path: path || undefined, base: base || undefined, hidden }),
@@ -128,8 +143,10 @@ export function openStream(
 ): () => void {
   const scheme = location.protocol === "https:" ? "wss" : "ws";
   const t = token.get();
-  const qs = t ? `?token=${encodeURIComponent(t)}` : "";
-  const socket = new WebSocket(`${scheme}://${location.host}/api/runs/${runId}/stream${qs}`);
+  // Browsers cannot set headers on a WebSocket, and a query string lands in access logs: the
+  // token goes as a subprotocol (base64url, since subprotocols allow few characters).
+  const protocols = t ? ["praenora.stream", `praenora.token.${base64url(t)}`] : [];
+  const socket = new WebSocket(`${scheme}://${location.host}/api/runs/${runId}/stream`, protocols);
   let closed = false;
   socket.onmessage = (event) => onMessage(JSON.parse(event.data) as StreamMessage);
   socket.onclose = (event) => {
@@ -139,4 +156,9 @@ export function openStream(
     closed = true;
     socket.close();
   };
+}
+
+function base64url(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }

@@ -1,8 +1,10 @@
+import base64
 import time
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from praenora_dashboard.app import create_app
 from praenora_dashboard.config import Settings
@@ -121,6 +123,39 @@ def test_stream(client: TestClient, fake_runtime) -> None:
     assert ticks == set(range(12))
     timings = client.get(f"/api/runs/{run_id}/timings").json()
     assert sum(s["name"] == "invoke" for s in timings["spans"]) == 24
+
+
+def stream_protocols(token: str) -> list[str]:
+    encoded = base64.urlsafe_b64encode(token.encode()).decode().rstrip("=")
+    return ["praenora.stream", f"praenora.token.{encoded}"]
+
+
+def test_stream_takes_the_token_in_a_subprotocol_not_the_url(tmp_path: Path) -> None:
+    app = create_app(Settings(data_dir=tmp_path / "data", token="s3cret"))
+    with TestClient(app, base_url="http://127.0.0.1") as c:
+        run_id = c.post(
+            "/api/runs/import",
+            json={"path": str(FIXTURES / "v0.2.0-estimate-predict")},
+            headers={"Authorization": "Bearer s3cret"},
+        ).json()["id"]
+        stream = f"ws://127.0.0.1/api/runs/{run_id}/stream"
+        with c.websocket_connect(stream, subprotocols=stream_protocols("s3cret")) as ws:
+            assert ws.accepted_subprotocol == "praenora.stream"  # never the one carrying the token
+            assert ws.receive_json()["type"] == "hello"
+        refused = [
+            (f"{stream}?token=s3cret", None),  # the URL lands in access logs
+            (stream, stream_protocols("wrong")),
+            (stream, stream_protocols("sécret")),
+            (stream, ["praenora.stream", "praenora.token.!!"]),
+            (stream, ["praenora.stream"]),
+        ]
+        for url, protocols in refused:
+            with (
+                pytest.raises(WebSocketDisconnect) as closed,
+                c.websocket_connect(url, subprotocols=protocols),
+            ):
+                pass
+            assert closed.value.code == 4401, (url, protocols)
 
 
 def test_import_and_layouts(client: TestClient) -> None:

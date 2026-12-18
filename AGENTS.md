@@ -99,6 +99,9 @@ tests/                           pytest; fixtures/ holds captured runs; fakes/ a
   about 2000 ticks/s for 10 000 ticks on one run. A timeline keeps every log record in memory and
   a WebSocket batch carries full records, so very long debug-logged runs grow the server's memory
   and the client's per-batch work. Malformed records are skipped and counted (`LiveRun.malformed`).
+- **Timelines are read on the event loop** while their run is followed, since the loop applies
+  its events: endpoints go through `RunManager.read_timeline` (which loads and reads a finished
+  run's timeline in a thread), never through `def` endpoints that run in the thread pool.
 - **Log attributes** are normalized: a leading `praenora.` is stripped from attribute keys
   (v0.3.0 and later prefix them; v0.2.0 does not).
 - **Path fields** (local build, run import, workspace root and search paths) are

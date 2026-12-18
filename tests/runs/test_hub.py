@@ -34,3 +34,17 @@ async def test_overflow_drops_backlog_and_ends():
     assert await collect(sub) == []
     hub.publish("r1", [{"i": "late"}])  # no longer subscribed
     assert sub.queue.empty()
+
+
+async def test_a_subscriber_leaving_leaves_no_entry_for_the_run():
+    hub = EventHub()
+    hub.subscribe("r1").close()
+    assert hub._subs == {}
+
+
+async def test_closing_after_the_run_ended_leaves_no_entry_for_the_run():
+    hub = EventHub()
+    sub = hub.subscribe("r1")
+    hub.close_run("r1")
+    sub.close()  # as the stream endpoint does once the run's events are sent
+    assert hub._subs == {}

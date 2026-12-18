@@ -8,7 +8,7 @@ from praenora_dashboard.db import Database
 from praenora_dashboard.paths import PathNotAllowed
 from praenora_dashboard.runs.hub import EventHub
 from praenora_dashboard.runs.manager import RunError, RunManager, RunRequest
-from praenora_dashboard.runs.models import RunOverrides
+from praenora_dashboard.runs.models import RunOverrides, RunRecord
 from praenora_dashboard.runs.store import RunStore
 from praenora_dashboard.runtimes.compat import Compat
 from praenora_dashboard.runtimes.registry import RuntimeRegistry
@@ -38,6 +38,15 @@ class Env:
             config="workflow.yaml",
             overrides=RunOverrides(**overrides),
         )
+
+
+async def finish(env: Env, run_id: str) -> RunRecord:
+    """Wait for a run to end and for the manager to stop following it."""
+    record = await asyncio.wait_for(env.manager.wait(run_id), 20)
+    async with asyncio.timeout(5):
+        while run_id in env.manager.live:
+            await asyncio.sleep(0.01)
+    return record
 
 
 async def test_run_completes(fake_runtime, tmp_path: Path) -> None:
@@ -116,6 +125,33 @@ async def test_config_outside_workspace_refused(fake_runtime, tmp_path: Path) ->
     request = await env.request(fake_runtime())
     with pytest.raises(PathNotAllowed, match="outside"):  # 403, as for graph and validate
         await env.manager.start(request.model_copy(update={"config": "../../conftest.py"}))
+
+
+async def test_launches_made_at_once_respect_the_limit(fake_runtime, tmp_path: Path) -> None:
+    env = Env(tmp_path)
+    env.manager.max_live = 1
+    request = await env.request(fake_runtime(delay=0.3))
+    results = await asyncio.gather(
+        env.manager.start(request), env.manager.start(request), return_exceptions=True
+    )
+    started = [r for r in results if isinstance(r, RunRecord)]
+    for record in started:
+        await env.manager.stop(record.id)
+        await finish(env, record.id)
+    assert len(started) == 1
+    assert [str(r) for r in results if isinstance(r, RunError)] == ["1 runs are already running"]
+
+
+async def test_failed_launches_and_ended_runs_free_their_slot(fake_runtime, tmp_path: Path) -> None:
+    env = Env(tmp_path)
+    env.manager.max_live = 1
+    request = await env.request(fake_runtime())
+    with pytest.raises(RunError, match="does not exist"):
+        await env.manager.start(request.model_copy(update={"config": "missing.yaml"}))
+    first = await env.manager.start(request)
+    assert (await finish(env, first.id)).state == "completed"
+    second = await env.manager.start(request)
+    assert (await finish(env, second.id)).state == "completed"
 
 
 def test_import_fixture_dir(tmp_path: Path) -> None:

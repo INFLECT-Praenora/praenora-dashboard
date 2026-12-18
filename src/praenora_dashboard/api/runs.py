@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from praenora_dashboard.runs.ingest.timings import TimingProfile, parse_timings
 from praenora_dashboard.runs.ingest.trace import read_trace_record
 from praenora_dashboard.runs.manager import RunRequest
 from praenora_dashboard.runs.models import RunRecord
+from praenora_dashboard.runs.timeline import RunTimeline
 from praenora_dashboard.services import Services
 from praenora_dashboard.workspaces.models import WorkflowGraph
 
@@ -71,9 +73,13 @@ def run_graph(run_id: str, s: Services = Depends(get_services)) -> WorkflowGraph
     return graph
 
 
+# The timeline endpoints are `async`: a followed run's timeline is read on the event loop, which
+# changes it (`RunManager.read_timeline`).
+
+
 @router.get("/runs/{run_id}/timeline")
-def timeline(run_id: str, s: Services = Depends(get_services)) -> dict[str, Any]:
-    return s.manager.timeline(run_id).to_summary()
+async def timeline(run_id: str, s: Services = Depends(get_services)) -> dict[str, Any]:
+    return await s.manager.read_timeline(run_id, RunTimeline.to_summary)
 
 
 @router.get("/runs/{run_id}/status-history")
@@ -94,7 +100,7 @@ def run_record(run_id: str, s: Services = Depends(get_services)) -> dict[str, An
 
 
 @router.get("/runs/{run_id}/logs")
-def logs(
+async def logs(
     run_id: str,
     tick: int | None = None,
     level: str | None = None,
@@ -104,27 +110,34 @@ def logs(
     tail: bool = False,
     s: Services = Depends(get_services),
 ) -> dict[str, Any]:
-    timeline = s.manager.timeline(run_id)
-    total, records = timeline.logs(tick, level, step, offset, min(limit, 5000), tail)
-    return {"total": total, "records": [r.model_dump() for r in records]}
+    def read(timeline: RunTimeline) -> dict[str, Any]:
+        total, records = timeline.logs(tick, level, step, offset, min(limit, 5000), tail)
+        return {"total": total, "records": [r.model_dump() for r in records]}
+
+    return await s.manager.read_timeline(run_id, read)
 
 
 @router.get("/runs/{run_id}/messages")
-def messages(
+async def messages(
     run_id: str,
     tick: int | None = None,
     step: str | None = None,
     s: Services = Depends(get_services),
 ) -> list[dict[str, Any]]:
-    return [e.model_dump() for e in s.manager.timeline(run_id).messages(tick, step)]
+    return await s.manager.read_timeline(
+        run_id, lambda timeline: [e.model_dump() for e in timeline.messages(tick, step)]
+    )
 
 
 @router.get("/runs/{run_id}/messages/{idx}")
-def message(run_id: str, idx: int, s: Services = Depends(get_services)) -> dict[str, Any]:
-    entries = s.manager.timeline(run_id).entries
+async def message(run_id: str, idx: int, s: Services = Depends(get_services)) -> dict[str, Any]:
+    entries = await s.manager.read_timeline(run_id, lambda timeline: timeline.entries)
     if not 0 <= idx < len(entries):
         raise HTTPException(404, f"run {run_id} has no message {idx}")
-    return read_trace_record(s.runs.require(run_id).paths().trace, entries[idx])
+    entry = entries[idx]
+    return await asyncio.to_thread(
+        lambda: read_trace_record(s.runs.require(run_id).paths().trace, entry)
+    )
 
 
 @router.get("/runs/{run_id}/timings")

@@ -1,4 +1,6 @@
+import asyncio
 import base64
+import threading
 import time
 from pathlib import Path
 
@@ -8,6 +10,9 @@ from starlette.websockets import WebSocketDisconnect
 
 from praenora_dashboard.app import create_app
 from praenora_dashboard.config import Settings
+from praenora_dashboard.runs import manager as run_manager
+from praenora_dashboard.runs.models import RunRecord
+from praenora_dashboard.runs.timeline import RunTimeline, load_run_timeline
 from praenora_dashboard.runtimes.releases import host_platform
 from tests.conftest import FIXTURES
 from tests.fakes.releases import fake_github, release_doc, tar_xz, with_checksums
@@ -279,3 +284,65 @@ def test_logs_tail_returns_the_latest_records(client: TestClient) -> None:
     tail = client.get(f"/api/runs/{run_id}/logs", params={"limit": 2, "tail": True}).json()
     assert tail["total"] == everything["total"] > 2
     assert tail["records"] == everything["records"][-2:]
+
+
+class WatchedTimeline(RunTimeline):
+    """A timeline that notes the threads reading what the event loop changes."""
+
+    WATCHED = frozenset({"to_summary", "logs", "messages", "ticks", "records", "entries"})
+
+    def __init__(self, loaded: RunTimeline) -> None:
+        self.readers: set[int] = set()
+        self.__dict__.update(loaded.__dict__)
+
+    def __getattribute__(self, name: str):
+        if name in WatchedTimeline.WATCHED:
+            object.__getattribute__(self, "readers").add(threading.get_ident())
+        return object.__getattribute__(self, name)
+
+
+class Followed:
+    owned = False
+
+    def __init__(self, record: RunRecord, timeline: RunTimeline) -> None:
+        self.record, self.timeline, self.done = record, timeline, asyncio.Event()
+
+    async def stop(self) -> None:
+        self.done.set()
+
+
+def test_a_followed_runs_timeline_is_read_on_the_event_loop(client: TestClient) -> None:
+    """The event loop changes a followed run's timeline: a worker thread reading it at the same
+    time can fail (a dict changing size during iteration)."""
+    imported = client.post(
+        "/api/runs/import", json={"path": str(FIXTURES / "v0.2.0-estimate-predict")}
+    ).json()
+    services = client.app.state.services  # type: ignore[attr-defined]
+    record = services.runs.require(imported["id"])
+    timeline = WatchedTimeline(load_run_timeline(record.paths()))
+    services.manager.live[record.id] = Followed(record, timeline)
+    loop_thread = client.portal.call(threading.get_ident)  # type: ignore[union-attr]
+
+    base = f"/api/runs/{record.id}"
+    assert len(client.get(f"{base}/timeline").json()["ticks"]) == 12
+    assert client.get(f"{base}/logs", params={"limit": 2}).json()["total"] > 2
+    assert client.get(f"{base}/messages").json()
+    assert client.get(f"{base}/messages/0").status_code == 200
+    assert client.get(f"{base}/messages/100000").status_code == 404
+    assert timeline.readers == {loop_thread}
+
+
+def test_a_finished_run_is_loaded_off_the_event_loop(client: TestClient, monkeypatch) -> None:
+    loaders: set[int] = set()
+
+    def load(*args, **kwargs):
+        loaders.add(threading.get_ident())
+        return load_run_timeline(*args, **kwargs)
+
+    monkeypatch.setattr(run_manager, "load_run_timeline", load)
+    imported = client.post(
+        "/api/runs/import", json={"path": str(FIXTURES / "v0.2.0-estimate-predict")}
+    ).json()
+    loop_thread = client.portal.call(threading.get_ident)  # type: ignore[union-attr]
+    assert len(client.get(f"/api/runs/{imported['id']}/timeline").json()["ticks"]) == 12
+    assert loaders and loop_thread not in loaders

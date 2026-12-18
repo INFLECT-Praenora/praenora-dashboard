@@ -18,6 +18,7 @@ from praenora_dashboard.api.auth import require_token
 from praenora_dashboard.api.deps import install_error_handlers
 from praenora_dashboard.api.hosts import HostCheck, allowed_hosts
 from praenora_dashboard.config import SETTINGS_ENV, Settings
+from praenora_dashboard.preload import preload
 from praenora_dashboard.services import Services
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -28,6 +29,8 @@ def create_app(settings: Settings) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.services = Services.build(settings)
         try:
+            if settings.preload is not None:  # before the server takes requests
+                await preload(app.state.services, settings.preload)
             yield
         finally:
             await app.state.services.close()

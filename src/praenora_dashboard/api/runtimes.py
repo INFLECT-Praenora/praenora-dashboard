@@ -8,20 +8,14 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel
 
 from praenora_dashboard.api.deps import get_services
-from praenora_dashboard.runtimes.models import RuntimeEntry
+from praenora_dashboard.runtimes.models import LocalRuntime, RuntimeEntry
 from praenora_dashboard.runtimes.releases import host_platform, install_release
 from praenora_dashboard.services import Services
 
 router = APIRouter()
 RELEASES_TTL_S = 300.0
-
-
-class LocalRuntime(BaseModel):
-    path: str
-    name: str | None = None
 
 
 def view(entry: RuntimeEntry) -> dict[str, Any]:

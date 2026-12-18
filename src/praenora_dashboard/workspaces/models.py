@@ -30,6 +30,17 @@ class Workspace(BaseModel):
         return (Path(self.root).expanduser() / config).resolve()
 
 
+class WorkspaceBody(BaseModel):
+    """A workspace to register or change: its search paths are relative to its root."""
+
+    name: str
+    root: str
+    module_paths: list[str] = Field(default_factory=list)
+    provider_paths: list[str] = Field(default_factory=list)
+    catalog_paths: list[str] = Field(default_factory=list)
+    run_cwd: RunCwd = "run"
+
+
 class Port(BaseModel):
     name: str
     type: str | None = None

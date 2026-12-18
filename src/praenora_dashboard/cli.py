@@ -12,6 +12,7 @@ from praenora_dashboard.config import (
     ALLOWED_ROOTS_ENV,
     DEFAULT_HOST,
     DEFAULT_PORT,
+    PRELOAD_ENV,
     SETTINGS_ENV,
     TOKEN_ENV,
     Settings,
@@ -47,6 +48,13 @@ def build_parser() -> argparse.ArgumentParser:
         f"(repeatable; added to those of {ALLOWED_ROOTS_ENV}; default: any)",
     )
     serve.add_argument(
+        "--preload",
+        type=Path,
+        metavar="FILE",
+        help="at start, register the runtimes and workspaces this TOML file names that are absent "
+        f"(or set {PRELOAD_ENV}); the server does not start if one can't be registered",
+    )
+    serve.add_argument(
         "--insecure",
         action="store_true",
         help="listen beyond loopback without a token (anyone who can connect can run programs)",
@@ -60,6 +68,7 @@ def main(argv: list[str] | None = None) -> int:
         import uvicorn
 
         from praenora_dashboard.app import create_app
+        from praenora_dashboard.preload import PreloadError, read_preload
 
         settings = Settings.from_env(
             host=args.host,
@@ -68,6 +77,7 @@ def main(argv: list[str] | None = None) -> int:
             token=args.token,
             allowed_hosts=args.allow_host,
             allowed_roots=args.allow_root,
+            preload=args.preload,
         )
         if settings.host not in ("127.0.0.1", "::1", "localhost") and settings.token is None:
             if not args.insecure:
@@ -79,6 +89,12 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 return 2
             print("praenora-dashboard: warning: listening beyond loopback without a token")
+        if settings.preload is not None:  # its entries are registered at start, by the app
+            try:
+                read_preload(settings.preload)
+            except PreloadError as exc:
+                print(f"praenora-dashboard: {exc}", file=sys.stderr)
+                return 2
         print(f"praenora-dashboard: serving on http://{settings.host}:{settings.port}")
         if args.reload:  # the worker, restarted on each change, imports the app's factory
             os.environ[SETTINGS_ENV] = settings.model_dump_json()

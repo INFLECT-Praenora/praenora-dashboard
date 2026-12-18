@@ -18,6 +18,7 @@ from praenora_dashboard.runs.timeline import FINISHED
 from praenora_dashboard.runtimes.compat import Compat
 from praenora_dashboard.runtimes.registry import RuntimeRegistry
 from praenora_dashboard.runtimes.releases import ReleaseClient
+from praenora_dashboard.workspaces.models import Workspace, WorkspaceBody
 from praenora_dashboard.workspaces.registry import WorkspaceRegistry
 
 
@@ -76,6 +77,16 @@ class Services:
         if not self.settings.allowed_roots:
             return path.expanduser().resolve()
         return confine(path, [*self.settings.allowed_roots, self.settings.runtimes_dir])
+
+    def check_workspace(self, body: WorkspaceBody, id: str = "") -> Workspace:
+        """The workspace `body` describes, with its root resolved, once that root is a
+        registrable directory and its search paths are registrable."""
+        root = self.check_registrable(Path(body.root))
+        if not root.is_dir():
+            raise FileNotFoundError(f"{root} is not a directory")
+        for path in (*body.module_paths, *body.provider_paths, *body.catalog_paths):
+            self.check_registrable(root / Path(path).expanduser())  # as Workspace.resolved does
+        return Workspace(id=id, **{**body.model_dump(), "root": str(root)})
 
     async def close(self) -> None:
         await self.attachments.close()

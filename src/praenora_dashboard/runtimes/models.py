@@ -9,6 +9,14 @@ from pydantic import BaseModel, Field
 SupportLevel = Literal["supported", "experimental", "unknown-format"]
 
 
+class LocalRuntime(BaseModel):
+    """A local build or installation to register: the binary, its build directory or its
+    installation prefix."""
+
+    path: str
+    name: str | None = None
+
+
 class Capabilities(BaseModel):
     trace_messages: bool = False
     status_file: bool = False

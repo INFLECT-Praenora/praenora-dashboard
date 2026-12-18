@@ -60,12 +60,36 @@ Replay: space plays and pauses, ← and → step (shift for 10), the slider scru
 paused and stepped back through while it keeps running; *live* returns to following it.
 
 `praenora-dashboard serve --help` lists the options (`--host`, `--port`, `--data-dir`,
-`--token`, `--allow-host`, `--allow-root`). Without a token the server answers only requests
+`--token`, `--allow-host`, `--allow-root`, `--preload`). Without a token the server answers only requests
 addressed to a loopback name (or one given with `--allow-host`), and it refuses to listen beyond
 loopback unless `--insecure` is given: whoever can reach it can run programs on the machine.
 With `--allow-root DIR` (repeatable), or directories in `PRAENORA_DASHBOARD_ALLOWED_ROOTS`
 (separated as in `PATH`), runtimes, workspaces with their module, provider and catalog paths, and
 imported runs are registered only under them (and the runtimes the dashboard installed).
+
+With `--preload FILE`, or `PRAENORA_DASHBOARD_PRELOAD`, the server registers at start the local
+runtimes and the workspaces a TOML file names, unless one with the same root is registered already:
+
+```toml
+[[runtime]]
+path = "/opt/praenora-prototype/stage"  # the binary, a build directory or an installation prefix
+name = "praenora-prototype"             # optional
+
+[[workspace]]
+name = "praenora-prototype"
+root = "/opt/praenora-prototype/workflow"
+module_paths = ["/opt/praenora-prototype/stage/lib/praenora/modules"]
+catalog_paths = ["/opt/praenora-prototype/stage/share/praenora/module-catalog"]
+run_cwd = "config"                      # optional, as provider_paths
+```
+
+A relative `path` or `root` is relative to the file's directory; search paths are relative to the
+workspace's root, as in the Workspaces panel. Entries already registered are left as they are, so
+changes made in the dashboard survive a restart, and nothing is removed; an entry deleted in the
+dashboard comes back at the next start. The server does not start when the file is invalid or an
+entry can't be registered: outside the allowed roots, without `bin/praenora`, or a root that is not
+a directory. A derived container image can keep the image's entry point and set
+`PRAENORA_DASHBOARD_PRELOAD` (see [AGENTS.md](AGENTS.md#container-image)).
 
 ## Container image
 

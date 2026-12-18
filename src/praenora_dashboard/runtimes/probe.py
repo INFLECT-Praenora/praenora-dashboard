@@ -17,17 +17,21 @@ class ProbeError(RuntimeError):
 
 
 async def run_text(binary: Path, *args: str, timeout: float = TIMEOUT_S) -> tuple[int, str, str]:
-    proc = await asyncio.create_subprocess_exec(
-        str(binary),
-        *args,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-        stdin=asyncio.subprocess.DEVNULL,
-    )
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            str(binary),
+            *args,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            stdin=asyncio.subprocess.DEVNULL,
+        )
+    except OSError as exc:
+        raise ProbeError(f"{binary} could not be started: {exc.strerror or exc}") from exc
     try:
         out, err = await asyncio.wait_for(proc.communicate(), timeout)
     except TimeoutError as exc:
         proc.kill()
+        await proc.wait()
         raise ProbeError(f"{binary} {' '.join(args)} did not answer in {timeout} s") from exc
     return proc.returncode or 0, out.decode(errors="replace"), err.decode(errors="replace")
 

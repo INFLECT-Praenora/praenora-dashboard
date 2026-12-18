@@ -33,7 +33,10 @@ export function RunsPanel() {
           {runs.map((r) => (
             <tr key={r.id} className={r.id === runId ? "selected" : undefined} onClick={() => void selectRun(r.id)}>
               <td title={r.id}>{r.name}<div className="muted small">{r.id}{r.source !== "dashboard" && ` · ${r.source}`}</div></td>
-              <td>{r.workflow ? `${r.workflow.name}@${r.workflow.version}` : r.config}</td>
+              <td>
+                {r.workflow ? `${r.workflow.name}@${r.workflow.version}` : r.config}
+                {r.cwd && r.cwd !== r.dir && <div className="muted small">started in {r.cwd}</div>}
+              </td>
               <td>
                 <span className="dot" style={{ background: STATE_COLOR[r.state] ?? "#6b6b6b" }} />
                 {r.state}{r.live && " (live)"}

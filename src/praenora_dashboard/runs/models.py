@@ -82,6 +82,7 @@ class RunRecord(BaseModel):
     workflow: dict[str, Any] | None = None
     error: dict[str, Any] | None = None
     dir: str
+    cwd: str | None = None  # the directory a dashboard run started in
     log_path: str | None = None
     status_path: str | None = None
     out_path: str | None = None

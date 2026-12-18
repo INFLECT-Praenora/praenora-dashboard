@@ -27,7 +27,13 @@ def fixture_dir() -> Callable[[str], Path]:
 def fake_runtime(tmp_path: Path) -> Callable[..., Path]:
     """Make a fake `praenora` binary that replays a fixture; returns the binary's path."""
 
-    def make(fixture: str = "v0.2.0-estimate-predict", delay: float = 0.0, exit_code: int = 0):
-        return make_fake_runtime(tmp_path / f"rt-{fixture}", FIXTURES / fixture, delay, exit_code)
+    def make(
+        fixture: str = "v0.2.0-estimate-predict",
+        delay: float = 0.0,
+        exit_code: int = 0,
+        reads: str = "",
+    ):
+        root = tmp_path / f"rt-{fixture}"
+        return make_fake_runtime(root, FIXTURES / fixture, delay, exit_code, reads)
 
     return make

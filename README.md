@@ -35,6 +35,16 @@ Runtimes panel then offers its example workflows as a workspace (*Add examples w
 on a runtime's own control-API server (`praenora serve`, `praenora run --listen`) can be followed
 too: *Runs → Attach to a runtime server*.
 
+Runs start in their own directory under the data directory, where the dashboard keeps their logs,
+status and output. Some modules resolve relative paths against the current directory (runtime
+v0.3.0 gives them no other base), and work only when `praenora run` starts in the workflow's
+directory. For them, set the workspace's *Start runs in* to *the configuration's directory*
+(*New…* or *Edit…* in the Launch panel; `"run_cwd": "config"` through the API): its runs then
+start in their configuration file's directory, while their own files still go to the run
+directory. What such modules write there (a `sessions/` folder, say) stays in the workspace, shared
+by the runs of that directory, even those running at once, and the server must be able to write
+there: in a read-only directory, those modules fail.
+
 The panels (drag their tabs to rearrange; *Layout* saves, loads, exports and resets arrangements):
 
 | Panel | Shows |
@@ -85,6 +95,8 @@ Differences from a local install:
   Desktop) or, on Linux, reachable with `--network host`.
 - **Files**: the server runs as uid 1000; on Linux, give `--user $(id -u):$(id -g)` to write
   into bind mounts as yourself. Without `-v …:/data`, runtimes and runs go with the container.
+  A workspace whose runs start in the configuration's directory, and whose modules write there,
+  must be writable by that user: not mounted `:ro`, nor copied into an image as root.
 - **Speed**: native on x86_64 Linux; slower on Docker Desktop's bind mounts; emulated, and much
   slower, on Apple silicon or other ARM machines, where the wheel and the runtime's native
   archive are the better choice.

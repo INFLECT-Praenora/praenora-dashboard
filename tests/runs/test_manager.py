@@ -1,6 +1,8 @@
 import asyncio
 import json
+import shutil
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
@@ -20,24 +22,39 @@ WS = Path(__file__).parents[1] / "fixtures" / "workspaces" / "estimate-predict"
 
 
 class Env:
-    def __init__(self, tmp_path: Path) -> None:
+    def __init__(self, tmp_path: Path, runs: Path | None = None) -> None:
         self.db = Database(tmp_path / "db.sqlite")
         self.db.migrate()
         self.runtimes = RuntimeRegistry(self.db, Compat.load())
         self.workspaces = WorkspaceRegistry(self.db)
-        self.store = RunStore(self.db, tmp_path / "runs")
+        self.store = RunStore(self.db, runs or tmp_path / "runs")
         self.hub = EventHub()
         self.manager = RunManager(self.store, self.runtimes, self.workspaces, self.hub)
         self.ws = self.workspaces.create(Workspace(id="", name="ep", root=str(WS)))
 
-    async def request(self, binary: Path, **overrides) -> RunRequest:
+    async def request(
+        self,
+        binary: Path,
+        workspace: Workspace | None = None,
+        config: str = "workflow.yaml",
+        **overrides,
+    ) -> RunRequest:
         runtime = await self.runtimes.add_local(binary)
         return RunRequest(
             runtime_id=runtime.id,
-            workspace_id=self.ws.id,
-            config="workflow.yaml",
+            workspace_id=(workspace or self.ws).id,
+            config=config,
             overrides=RunOverrides(**overrides),
         )
+
+    def workspace(
+        self, root: Path, config: str, run_cwd: Literal["run", "config"], **paths: list[str]
+    ) -> Workspace:
+        """A workspace at `root` holding the fixture's configuration as `config`."""
+        (root / config).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(WS / "workflow.yaml", root / config)
+        ws = Workspace(id="", name="w", root=str(root), run_cwd=run_cwd, **paths)
+        return self.workspaces.create(ws)
 
 
 async def finish(env: Env, run_id: str) -> RunRecord:
@@ -152,6 +169,79 @@ async def test_failed_launches_and_ended_runs_free_their_slot(fake_runtime, tmp_
     assert (await finish(env, first.id)).state == "completed"
     second = await env.manager.start(request)
     assert (await finish(env, second.id)).state == "completed"
+
+
+def started_in(record: RunRecord) -> Path:
+    """The working directory the fake runtime reported."""
+    return Path((record.paths().out / "cwd.txt").read_text())
+
+
+async def test_runs_start_in_their_run_directory_by_default(fake_runtime, tmp_path: Path) -> None:
+    env = Env(tmp_path)
+    assert env.ws.run_cwd == "run"
+    record = await env.manager.start(await env.request(fake_runtime()))
+    final = await finish(env, record.id)
+    assert final.state == "completed"
+    root = final.paths().root
+    assert started_in(final) == root.resolve()
+    assert final.cwd == str(root) and env.store.require(record.id).cwd == str(root)
+
+
+async def test_config_mode_starts_in_the_configuration_directory(
+    fake_runtime, tmp_path: Path
+) -> None:
+    env = Env(tmp_path)
+    root = tmp_path / "ws"
+    ws = env.workspace(root, "nested/workflow.yaml", "config")
+    record = await env.manager.start(await env.request(fake_runtime(), ws, "nested/workflow.yaml"))
+    final = await finish(env, record.id)
+    assert final.state == "completed"
+    assert started_in(final) == (root / "nested").resolve()
+    assert env.store.require(record.id).cwd == str((root / "nested").resolve())
+    paths = final.paths()  # the run's own files still land in its directory
+    assert paths.root == tmp_path / "runs" / record.id
+    for path in (paths.log, paths.status, paths.record, paths.stdout, paths.root / "argv.json"):
+        assert path.is_file(), path
+    assert len(env.manager.timeline(record.id).to_summary()["ticks"]) == 12
+    assert sorted(p.relative_to(root).as_posix() for p in root.rglob("*")) == [
+        "nested",
+        "nested/workflow.yaml",
+    ]
+
+
+async def test_a_module_reading_from_the_current_directory_needs_config_mode(
+    fake_runtime, tmp_path: Path
+) -> None:
+    env = Env(tmp_path)
+    root = tmp_path / "ws"
+    (root / "models").mkdir(parents=True)
+    (root / "models" / "toy.json").write_text("{}")
+    binary = fake_runtime(reads="models/toy.json")
+    states: dict[str, str] = {}
+    for mode in ("run", "config"):
+        ws = env.workspace(root, "workflow.yaml", mode)
+        record = await env.manager.start(await env.request(binary, ws))
+        states[mode] = (await finish(env, record.id)).state
+    assert states == {"run": "failed", "config": "completed"}
+
+
+@pytest.mark.parametrize("run_cwd", ["run", "config"])
+async def test_a_relative_data_directory_puts_absolute_paths_on_the_command_line(
+    fake_runtime, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, run_cwd: Literal["run", "config"]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    env = Env(tmp_path, runs=Path("data") / "runs")
+    ws = env.workspace(tmp_path / "ws", "workflow.yaml", run_cwd, module_paths=["modules"])
+    record = await env.manager.start(await env.request(fake_runtime(), ws))
+    final = await finish(env, record.id)
+    assert final.state == "completed"
+    argv = json.loads((final.paths().root / "argv.json").read_text())
+    assert Path(argv[2]).is_absolute()
+    for flag in ("--module-path", "--output-dir", "--status-file", "--log-file"):
+        assert Path(argv[argv.index(flag) + 1]).is_absolute(), flag
+    assert final.cwd is not None and Path(final.cwd).is_absolute()
+    assert (tmp_path / "data" / "runs" / record.id / "out" / "run-record.json").is_file()
+    assert len(env.manager.timeline(record.id).to_summary()["ticks"]) == 12
 
 
 def test_import_fixture_dir(tmp_path: Path) -> None:

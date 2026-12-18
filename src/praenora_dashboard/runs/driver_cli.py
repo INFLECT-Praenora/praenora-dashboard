@@ -34,13 +34,15 @@ def build_run_argv(
     paths: RunPaths,
     overrides: RunOverrides,
 ) -> list[str]:
+    """The command line of a run. Its paths are absolute, as the run may start elsewhere than the
+    server's working directory (`config` and `search` are resolved by their makers)."""
     caps = runtime.info.capabilities if runtime.info else None
     argv = [
         runtime.binary, "run", str(config), *search,
-        "--output-dir", str(paths.out),
-        "--status-file", str(paths.status),
+        "--output-dir", str(paths.out.absolute()),
+        "--status-file", str(paths.status.absolute()),
         "--log-level", "debug", "--log-format", "json",
-        "--log-file", str(paths.log),
+        "--log-file", str(paths.log.absolute()),
         "--json",
     ]  # fmt: skip
     if overrides.trace_messages:
@@ -98,7 +100,7 @@ class LiveRun:
                 stdin=asyncio.subprocess.DEVNULL,
                 stdout=stdout,
                 stderr=stderr,
-                cwd=self.paths.root,
+                cwd=self.record.cwd or self.paths.root,
                 start_new_session=True,
             )
         finally:

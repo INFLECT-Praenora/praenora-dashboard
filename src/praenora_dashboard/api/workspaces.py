@@ -14,7 +14,7 @@ from praenora_dashboard.paths import confine
 from praenora_dashboard.runtimes.cli import RuntimeCli
 from praenora_dashboard.services import Services
 from praenora_dashboard.workspaces.graph import build_graph, workspace_search_args
-from praenora_dashboard.workspaces.models import WorkflowGraph, Workspace
+from praenora_dashboard.workspaces.models import RunCwd, WorkflowGraph, Workspace
 from praenora_dashboard.workspaces.registry import discover_configs
 
 router = APIRouter()
@@ -26,6 +26,7 @@ class WorkspaceBody(BaseModel):
     module_paths: list[str] = Field(default_factory=list)
     provider_paths: list[str] = Field(default_factory=list)
     catalog_paths: list[str] = Field(default_factory=list)
+    run_cwd: RunCwd = "run"
 
 
 class ValidateBody(BaseModel):

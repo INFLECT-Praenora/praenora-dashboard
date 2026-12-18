@@ -65,6 +65,22 @@ def test_runtime_and_workspace_endpoints(client: TestClient, fake_runtime) -> No
     assert client.get("/api/compat").json()["formats"]["status-snapshot"] == ["0.1.0"]
 
 
+def test_a_workspace_chooses_where_its_runs_start(client: TestClient, fake_runtime) -> None:
+    rt_id, ws_id = setup_run_env(client, fake_runtime())
+    assert client.get("/api/workspaces").json()[0]["run_cwd"] == "run"  # posted without it
+    body = {"name": "ep", "root": str(WS), "run_cwd": "config"}
+    assert client.put(f"/api/workspaces/{ws_id}", json=body).json()["run_cwd"] == "config"
+    assert client.get("/api/workspaces").json()[0]["run_cwd"] == "config"
+    bad = client.put(f"/api/workspaces/{ws_id}", json={**body, "run_cwd": "elsewhere"})
+    assert bad.status_code == 422
+    run = client.post(
+        "/api/runs", json={"runtime_id": rt_id, "workspace_id": ws_id, "config": "workflow.yaml"}
+    )
+    assert run.status_code == 201, run.text
+    record = wait_state(client, run.json()["id"], {"completed", "failed"})
+    assert (record["state"], record["cwd"]) == ("completed", str(WS.resolve()))
+
+
 def test_config_outside_workspace_is_forbidden(client: TestClient, fake_runtime) -> None:
     rt_id, ws_id = setup_run_env(client, fake_runtime())
     outside = {"config": "../../conftest.py", "runtime_id": rt_id}

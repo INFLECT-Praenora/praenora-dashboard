@@ -104,6 +104,9 @@ class RunManager:
             workflow=graph.workflow if graph else None,
         )
         paths = record.paths()
+        # The configuration's directory lies under the workspace root, as `config` does.
+        cwd = config.parent if ws.run_cwd == "config" else paths.root.absolute()
+        record.cwd = str(cwd)
         if graph is not None:
             paths.graph.write_text(graph.model_dump_json(indent=1))
         argv = build_run_argv(runtime, config, workspace_search_args(ws), paths, req.overrides)

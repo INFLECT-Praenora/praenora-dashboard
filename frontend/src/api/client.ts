@@ -1,5 +1,5 @@
 // Typed client of the dashboard server's REST API and run stream.
-import type { Attachment, ConfigEntry, DirListing, LogRecord, ReleaseView, RunOverrides, RunRecord, RuntimeEntry, StatusSnapshot, StreamMessage, Summary, TimingProfile, TraceEntry, TraceRecord, WorkflowGraph, Workspace } from "./types";
+import type { Attachment, ConfigEntry, DirListing, LogRecord, ReleaseView, RunCwd, RunOverrides, RunRecord, RuntimeEntry, StatusSnapshot, StreamMessage, Summary, TimingProfile, TraceEntry, TraceRecord, WorkflowGraph, Workspace } from "./types";
 
 const TOKEN_KEY = "praenora.token";
 
@@ -80,7 +80,7 @@ export interface RunRequest {
   overrides: RunOverrides;
 }
 
-export type WorkspaceBody = Omit<Workspace, "id">;
+export type WorkspaceBody = Omit<Workspace, "id" | "run_cwd"> & { run_cwd?: RunCwd };
 
 export const api = {
   info: () => get<{ version: string; platform: string; auth_required: boolean }>("/info"),

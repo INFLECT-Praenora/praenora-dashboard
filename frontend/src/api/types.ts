@@ -54,6 +54,9 @@ export interface ReleaseView {
   installed: boolean;
 }
 
+/** Where a workspace's runs start: in their run directory, or in their configuration's. */
+export type RunCwd = "run" | "config";
+
 export interface Workspace {
   id: string;
   name: string;
@@ -61,6 +64,7 @@ export interface Workspace {
   module_paths: string[];
   provider_paths: string[];
   catalog_paths: string[];
+  run_cwd: RunCwd;
 }
 
 export interface DirEntry {
@@ -157,6 +161,10 @@ export interface RunRecord {
   fingerprint?: string | null;
   workflow?: { name?: string; version?: string } | null;
   error?: ErrorDoc | null;
+  /** The run's directory. */
+  dir: string;
+  /** The directory a dashboard run started in. */
+  cwd?: string | null;
   live: boolean;
 }
 

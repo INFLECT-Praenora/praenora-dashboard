@@ -22,6 +22,12 @@ class FakeControlServer:
         self.polls = 0
         self.auth: list[str | None] = []
         self.stopped = False
+        self.created_at = "2026-12-01T10:00:00.000000001Z"
+
+    def restart(self) -> None:
+        """The server restarted (`praenora serve`, a new `run --listen`): ids start again at 1."""
+        self.polls, self.stopped = 0, False
+        self.created_at = "2026-12-01T11:00:00.000000002Z"
 
     def ticks(self) -> int:
         return min(self.polls * 2, 6)
@@ -36,6 +42,7 @@ class FakeControlServer:
             "state": self.state(),
             "ticks_completed": self.ticks(),
             "configuration": "workflow.yaml",
+            "created_at": self.created_at,
         }
 
     def status(self) -> dict:
@@ -217,3 +224,49 @@ async def test_a_run_that_vanishes_from_the_server_closes_alone(tmp_path):
     assert gone.state == "stopped" and gone.error is not None and gone.error["name"] == "GONE"
     assert manager.timeline(live_id).state == "running" and live_id in manager.live
     assert attachment.error is None
+
+
+async def test_a_run_id_reused_after_the_server_restarts_is_followed(tmp_path):
+    server = FakeControlServer()
+    store, manager, registry = setup(tmp_path, server.handler)
+    attachment = await registry.attach("http://127.0.0.1:7000", None, follow=False)
+    await attachment.poll_once()
+    await attachment.poll_once()
+    (first,) = attachment.run_ids()
+    assert store.require(first).state == "completed"
+    server.restart()
+    await attachment.poll_once()
+    assert attachment.run_ids()[0] == first
+    (second,) = attachment.run_ids()[1:]
+    assert store.require(second).started_at == "2026-12-01T11:00:00.000000002Z"
+    assert manager.timeline(second).state == "running" and second in manager.live
+    assert sorted(manager.timeline(first).ticks) == [1, 3, 5]
+
+
+async def test_a_run_finished_before_attaching_does_not_hide_its_id_after_a_restart(tmp_path):
+    server = FakeControlServer()
+    server.polls = 3  # its one run has completed
+    _, manager, registry = setup(tmp_path, server.handler)
+    attachment = await registry.attach("http://127.0.0.1:7000", None, follow=False)
+    assert attachment.run_ids() == []
+    server.restart()
+    await attachment.poll_once()
+    (run_id,) = attachment.run_ids()
+    assert manager.timeline(run_id).state == "running"
+
+
+async def test_a_run_followed_when_its_server_restarts_closes_as_gone(tmp_path):
+    server = FakeControlServer()
+    _, manager, registry = setup(tmp_path, server.handler)
+    attachment = await registry.attach("http://127.0.0.1:7000", None, follow=False)
+    await attachment.poll_once()
+    (old,) = attachment.run_ids()
+    server.restart()
+    await attachment.poll_once()
+    await asyncio.sleep(0)
+    timeline = manager.timeline(old)
+    assert timeline.state == "stopped"
+    assert timeline.error is not None and timeline.error["name"] == "GONE"
+    assert sorted(timeline.ticks) == [1, 3]
+    (new,) = attachment.run_ids()[1:]
+    assert sorted(manager.timeline(new).ticks) == [1]

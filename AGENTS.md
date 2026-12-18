@@ -94,7 +94,9 @@ tests/                           pytest; fixtures/ holds captured runs; fakes/ a
 - **Attached runs** are followed on a runtime's control-API server (`runs/driver_attach.py`): it
   polls `GET /v0/runs` and each unfinished run's status every 0.5 s, so their ticks are samples.
   Tokens stay in memory. A server that stops answering (as `run --listen` does when its run ends)
-  closes its unfinished runs as `stopped` with error `DISCONNECTED`.
+  closes its unfinished runs as `stopped` with error `DISCONNECTED`. Remote runs are known by
+  `(id, created_at)`, since a restarted server numbers its runs from 1 again; a followed run no
+  longer listed under them is closed with error `GONE`.
 - **Limits.** Followers parse in a thread (`asyncio.to_thread`) and batch every 100 ms; tested at
   about 2000 ticks/s for 10 000 ticks on one run. A timeline keeps every log record in memory and
   a WebSocket batch carries full records, so very long debug-logged runs grow the server's memory

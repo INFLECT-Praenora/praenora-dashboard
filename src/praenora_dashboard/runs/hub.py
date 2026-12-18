@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from collections import defaultdict
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -27,7 +26,7 @@ class Subscription:
 
     def end(self) -> None:
         """The run is over: deliver what is queued, then stop."""
-        self.hub._subs[self.run_id].discard(self)
+        self.hub._unsubscribe(self)
         try:
             self.queue.put_nowait(None)
         except asyncio.QueueFull:
@@ -36,7 +35,7 @@ class Subscription:
 
     def close(self) -> None:
         """Stop now, dropping anything queued."""
-        self.hub._subs[self.run_id].discard(self)
+        self.hub._unsubscribe(self)
         while not self.queue.empty():
             self.queue.get_nowait()
         self.queue.put_nowait(None)
@@ -54,12 +53,20 @@ class Subscription:
 
 class EventHub:
     def __init__(self) -> None:
-        self._subs: dict[str, set[Subscription]] = defaultdict(set)
+        self._subs: dict[str, set[Subscription]] = {}
 
     def subscribe(self, run_id: str) -> Subscription:
         sub = Subscription(self, run_id)
-        self._subs[run_id].add(sub)
+        self._subs.setdefault(run_id, set()).add(sub)
         return sub
+
+    def _unsubscribe(self, sub: Subscription) -> None:
+        """Forget `sub`, and its run once it has no subscribers left."""
+        subs = self._subs.get(sub.run_id)
+        if subs is not None:
+            subs.discard(sub)
+            if not subs:
+                del self._subs[sub.run_id]
 
     def publish(self, run_id: str, events: list[Any]) -> None:
         if not events or not self._subs.get(run_id):

@@ -63,6 +63,11 @@ export function fromProfile(profile: TimingProfile, schedule: string[], first: n
   const hi = Math.max(...ticks.map((s) => s.ts_us + s.dur_us));
   const tracks = [...profile.tracks].sort((a, b) => a.sort_index - b.sort_index);
   const laneOf = new Map(tracks.map((t, i) => [`${t.pid}:${t.tid}`, i]));
+  // A module process's track is named `praenora:<step>`; its spans carry no `step` argument.
+  const laneStep = tracks.map((t) => {
+    const step = t.name.startsWith("praenora:") ? t.name.slice("praenora:".length) : null;
+    return step !== null && schedule.includes(step) ? step : null;
+  });
   const spans = profile.spans
     .filter((s) => s.ts_us + s.dur_us > lo && s.ts_us < hi && laneOf.has(`${s.pid}:${s.tid}`))
     .sort((a, b) => a.ts_us - b.ts_us || b.dur_us - a.dur_us);
@@ -74,7 +79,7 @@ export function fromProfile(profile: TimingProfile, schedule: string[], first: n
     const depth = stack.length;
     stack.push(s.ts_us + s.dur_us);
     open.set(lane, stack);
-    const step = typeof s.args.step === "string" ? s.args.step : null;
+    const step = typeof s.args.step === "string" ? s.args.step : laneStep[lane];
     const color =
       s.name === "tick" ? OTHER : PROFILE_COLORS[s.name] ?? (step ? stepColor(step, schedule) : s.cat === "service" ? SERIES[7] : SERIES[5]);
     bars.push({

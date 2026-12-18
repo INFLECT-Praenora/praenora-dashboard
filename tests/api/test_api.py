@@ -1,11 +1,18 @@
+import asyncio
+import base64
+import threading
 import time
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from praenora_dashboard.app import create_app
 from praenora_dashboard.config import Settings
+from praenora_dashboard.runs import manager as run_manager
+from praenora_dashboard.runs.models import RunRecord
+from praenora_dashboard.runs.timeline import RunTimeline, load_run_timeline
 from praenora_dashboard.runtimes.releases import host_platform
 from tests.conftest import FIXTURES
 from tests.fakes.releases import fake_github, release_doc, tar_xz, with_checksums
@@ -60,11 +67,14 @@ def test_runtime_and_workspace_endpoints(client: TestClient, fake_runtime) -> No
 
 def test_config_outside_workspace_is_forbidden(client: TestClient, fake_runtime) -> None:
     rt_id, ws_id = setup_run_env(client, fake_runtime())
-    response = client.get(
-        f"/api/workspaces/{ws_id}/graph",
-        params={"config": "../../conftest.py", "runtime_id": rt_id},
-    )
-    assert response.status_code == 403
+    outside = {"config": "../../conftest.py", "runtime_id": rt_id}
+    graph = client.get(f"/api/workspaces/{ws_id}/graph", params=outside)
+    assert graph.status_code == 403
+    validate = client.post(f"/api/workspaces/{ws_id}/validate", json=outside)
+    assert validate.status_code == 403
+    run = client.post("/api/runs", json={**outside, "workspace_id": ws_id})
+    assert run.status_code == 403, run.text
+    assert client.get("/api/runs").json() == []
 
 
 def test_validate_reports_diagnostics(client: TestClient, fake_runtime) -> None:
@@ -123,6 +133,39 @@ def test_stream(client: TestClient, fake_runtime) -> None:
     assert sum(s["name"] == "invoke" for s in timings["spans"]) == 24
 
 
+def stream_protocols(token: str) -> list[str]:
+    encoded = base64.urlsafe_b64encode(token.encode()).decode().rstrip("=")
+    return ["praenora.stream", f"praenora.token.{encoded}"]
+
+
+def test_stream_takes_the_token_in_a_subprotocol_not_the_url(tmp_path: Path) -> None:
+    app = create_app(Settings(data_dir=tmp_path / "data", token="s3cret"))
+    with TestClient(app, base_url="http://127.0.0.1") as c:
+        run_id = c.post(
+            "/api/runs/import",
+            json={"path": str(FIXTURES / "v0.2.0-estimate-predict")},
+            headers={"Authorization": "Bearer s3cret"},
+        ).json()["id"]
+        stream = f"ws://127.0.0.1/api/runs/{run_id}/stream"
+        with c.websocket_connect(stream, subprotocols=stream_protocols("s3cret")) as ws:
+            assert ws.accepted_subprotocol == "praenora.stream"  # never the one carrying the token
+            assert ws.receive_json()["type"] == "hello"
+        refused = [
+            (f"{stream}?token=s3cret", None),  # the URL lands in access logs
+            (stream, stream_protocols("wrong")),
+            (stream, stream_protocols("sécret")),
+            (stream, ["praenora.stream", "praenora.token.!!"]),
+            (stream, ["praenora.stream"]),
+        ]
+        for url, protocols in refused:
+            with (
+                pytest.raises(WebSocketDisconnect) as closed,
+                c.websocket_connect(url, subprotocols=protocols),
+            ):
+                pass
+            assert closed.value.code == 4401, (url, protocols)
+
+
 def test_import_and_layouts(client: TestClient) -> None:
     imported = client.post(
         "/api/runs/import", json={"path": str(FIXTURES / "v0.2.0-estimate-predict")}
@@ -150,6 +193,27 @@ def test_allowed_roots_confine_registration(tmp_path: Path, fake_runtime) -> Non
         assert c.post("/api/runtimes", json={"path": str(binary)}).status_code == 403
         assert c.post("/api/workspaces", json={"name": "x", "root": str(WS)}).status_code == 403
         assert c.post("/api/runs/import", json={"path": str(FIXTURES)}).status_code == 403
+
+
+def test_allowed_roots_confine_search_paths(tmp_path: Path) -> None:
+    allowed = tmp_path / "allowed"
+    root = allowed / "ws"
+    (root / "modules").mkdir(parents=True)
+    (root / "out").symlink_to(tmp_path)
+    settings = Settings(data_dir=tmp_path / "data", allowed_roots=[allowed])
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as c:
+        for field in ("module_paths", "provider_paths", "catalog_paths"):
+            for path in ("../..", "out", str(tmp_path)):
+                body = {"name": "x", "root": str(root), field: [path]}
+                assert c.post("/api/workspaces", json=body).status_code == 403, (field, path)
+        inside = ["modules", "..", str(allowed)]
+        body = {"name": "x", "root": str(root), "module_paths": inside}
+        made = c.post("/api/workspaces", json=body)
+        assert made.status_code == 201, made.text
+        assert made.json()["module_paths"] == inside  # kept as given
+        body = {"name": "x", "root": str(root), "catalog_paths": ["../.."]}
+        assert c.put(f"/api/workspaces/{made.json()['id']}", json=body).status_code == 403
+        assert c.get("/api/workspaces").json()[0]["catalog_paths"] == []
 
 
 def test_a_release_installed_with_its_examples_offers_them_as_a_workspace(tmp_path: Path) -> None:
@@ -220,3 +284,65 @@ def test_logs_tail_returns_the_latest_records(client: TestClient) -> None:
     tail = client.get(f"/api/runs/{run_id}/logs", params={"limit": 2, "tail": True}).json()
     assert tail["total"] == everything["total"] > 2
     assert tail["records"] == everything["records"][-2:]
+
+
+class WatchedTimeline(RunTimeline):
+    """A timeline that notes the threads reading what the event loop changes."""
+
+    WATCHED = frozenset({"to_summary", "logs", "messages", "ticks", "records", "entries"})
+
+    def __init__(self, loaded: RunTimeline) -> None:
+        self.readers: set[int] = set()
+        self.__dict__.update(loaded.__dict__)
+
+    def __getattribute__(self, name: str):
+        if name in WatchedTimeline.WATCHED:
+            object.__getattribute__(self, "readers").add(threading.get_ident())
+        return object.__getattribute__(self, name)
+
+
+class Followed:
+    owned = False
+
+    def __init__(self, record: RunRecord, timeline: RunTimeline) -> None:
+        self.record, self.timeline, self.done = record, timeline, asyncio.Event()
+
+    async def stop(self) -> None:
+        self.done.set()
+
+
+def test_a_followed_runs_timeline_is_read_on_the_event_loop(client: TestClient) -> None:
+    """The event loop changes a followed run's timeline: a worker thread reading it at the same
+    time can fail (a dict changing size during iteration)."""
+    imported = client.post(
+        "/api/runs/import", json={"path": str(FIXTURES / "v0.2.0-estimate-predict")}
+    ).json()
+    services = client.app.state.services  # type: ignore[attr-defined]
+    record = services.runs.require(imported["id"])
+    timeline = WatchedTimeline(load_run_timeline(record.paths()))
+    services.manager.live[record.id] = Followed(record, timeline)
+    loop_thread = client.portal.call(threading.get_ident)  # type: ignore[union-attr]
+
+    base = f"/api/runs/{record.id}"
+    assert len(client.get(f"{base}/timeline").json()["ticks"]) == 12
+    assert client.get(f"{base}/logs", params={"limit": 2}).json()["total"] > 2
+    assert client.get(f"{base}/messages").json()
+    assert client.get(f"{base}/messages/0").status_code == 200
+    assert client.get(f"{base}/messages/100000").status_code == 404
+    assert timeline.readers == {loop_thread}
+
+
+def test_a_finished_run_is_loaded_off_the_event_loop(client: TestClient, monkeypatch) -> None:
+    loaders: set[int] = set()
+
+    def load(*args, **kwargs):
+        loaders.add(threading.get_ident())
+        return load_run_timeline(*args, **kwargs)
+
+    monkeypatch.setattr(run_manager, "load_run_timeline", load)
+    imported = client.post(
+        "/api/runs/import", json={"path": str(FIXTURES / "v0.2.0-estimate-predict")}
+    ).json()
+    loop_thread = client.portal.call(threading.get_ident)  # type: ignore[union-attr]
+    assert len(client.get(f"/api/runs/{imported['id']}/timeline").json()["ticks"]) == 12
+    assert loaders and loop_thread not in loaders

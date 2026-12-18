@@ -3,11 +3,19 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
 from praenora_dashboard import __version__
-from praenora_dashboard.config import DEFAULT_HOST, DEFAULT_PORT, TOKEN_ENV, Settings
+from praenora_dashboard.config import (
+    ALLOWED_ROOTS_ENV,
+    DEFAULT_HOST,
+    DEFAULT_PORT,
+    SETTINGS_ENV,
+    TOKEN_ENV,
+    Settings,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -35,7 +43,8 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         type=Path,
         metavar="DIR",
-        help="register runtimes, workspaces and imports only under DIR (repeatable; default: any)",
+        help="register runtimes, workspaces (with their search paths) and imports only under DIR "
+        f"(repeatable; added to those of {ALLOWED_ROOTS_ENV}; default: any)",
     )
     serve.add_argument(
         "--insecure",
@@ -71,5 +80,16 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             print("praenora-dashboard: warning: listening beyond loopback without a token")
         print(f"praenora-dashboard: serving on http://{settings.host}:{settings.port}")
-        uvicorn.run(create_app(settings), host=settings.host, port=settings.port)
+        if args.reload:  # the worker, restarted on each change, imports the app's factory
+            os.environ[SETTINGS_ENV] = settings.model_dump_json()
+            uvicorn.run(
+                "praenora_dashboard.app:create_app_from_env",
+                factory=True,
+                reload=True,
+                reload_dirs=[str(Path(__file__).parent)],
+                host=settings.host,
+                port=settings.port,
+            )
+        else:
+            uvicorn.run(create_app(settings), host=settings.host, port=settings.port)
     return 0

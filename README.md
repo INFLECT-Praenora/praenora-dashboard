@@ -50,9 +50,12 @@ Replay: space plays and pauses, ← and → step (shift for 10), the slider scru
 paused and stepped back through while it keeps running; *live* returns to following it.
 
 `praenora-dashboard serve --help` lists the options (`--host`, `--port`, `--data-dir`,
-`--token`, `--allow-host`). Without a token the server answers only requests addressed to a
-loopback name (or one given with `--allow-host`), and it refuses to listen beyond loopback unless
-`--insecure` is given: whoever can reach it can run programs on the machine.
+`--token`, `--allow-host`, `--allow-root`). Without a token the server answers only requests
+addressed to a loopback name (or one given with `--allow-host`), and it refuses to listen beyond
+loopback unless `--insecure` is given: whoever can reach it can run programs on the machine.
+With `--allow-root DIR` (repeatable), or directories in `PRAENORA_DASHBOARD_ALLOWED_ROOTS`
+(separated as in `PATH`), runtimes, workspaces with their module, provider and catalog paths, and
+imported runs are registered only under them (and the runtimes the dashboard installed).
 
 ## Container image
 

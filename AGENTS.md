@@ -16,9 +16,12 @@ workflows, watching their telemetry live, and replaying finished runs.
   from the version string: the runtime's `develop` branch (the next release in progress) reports
   the last released version.
 - The server must never read or serve a file outside the registered roots (workspace roots,
-  runtime roots, the data directory). Use `praenora_dashboard.paths.confine()`. The one exception
-  is folder browsing (`GET /api/fs/dirs`, `api/fs.py`): it lists the names of a folder's
-  subfolders, never file names or contents, and stays inside `allowed_roots` when those are set.
+  runtime roots, the data directory). Use `praenora_dashboard.paths.confine()`. With allowed
+  roots (`--allow-root`, `PRAENORA_DASHBOARD_ALLOWED_ROOTS`), everything an operator registers
+  goes through `Services.check_registrable()`: runtimes, imports, workspace roots and their search
+  paths (resolved against the root, as the runtime gets them). The one exception is folder
+  browsing (`GET /api/fs/dirs`, `api/fs.py`): it lists the names of a folder's subfolders, never
+  file names or contents, and stays inside `allowed_roots` when those are set.
 - Releases, `v*` tags and release assets are made only by the Build workflow and by publishing
   its drafts, never by hand ([Releasing](#releasing)).
 
@@ -91,11 +94,16 @@ tests/                           pytest; fixtures/ holds captured runs; fakes/ a
 - **Attached runs** are followed on a runtime's control-API server (`runs/driver_attach.py`): it
   polls `GET /v0/runs` and each unfinished run's status every 0.5 s, so their ticks are samples.
   Tokens stay in memory. A server that stops answering (as `run --listen` does when its run ends)
-  closes its unfinished runs as `stopped` with error `DISCONNECTED`.
+  closes its unfinished runs as `stopped` with error `DISCONNECTED`. Remote runs are known by
+  `(id, created_at)`, since a restarted server numbers its runs from 1 again; a followed run no
+  longer listed under them is closed with error `GONE`.
 - **Limits.** Followers parse in a thread (`asyncio.to_thread`) and batch every 100 ms; tested at
   about 2000 ticks/s for 10 000 ticks on one run. A timeline keeps every log record in memory and
   a WebSocket batch carries full records, so very long debug-logged runs grow the server's memory
   and the client's per-batch work. Malformed records are skipped and counted (`LiveRun.malformed`).
+- **Timelines are read on the event loop** while their run is followed, since the loop applies
+  its events: endpoints go through `RunManager.read_timeline` (which loads and reads a finished
+  run's timeline in a thread), never through `def` endpoints that run in the thread pool.
 - **Log attributes** are normalized: a leading `praenora.` is stripped from attribute keys
   (v0.3.0 and later prefix them; v0.2.0 does not).
 - **Path fields** (local build, run import, workspace root and search paths) are

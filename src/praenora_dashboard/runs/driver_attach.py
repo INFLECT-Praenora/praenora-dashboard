@@ -3,6 +3,8 @@
 The server is polled: `GET /v0/runs` for its runs, then each unfinished run's status snapshot.
 Ticks come from status deltas, so a tick completed between two polls has no timing of its own;
 the latest tick's durations are recorded. Tokens are held in memory only, never stored.
+Remote runs are known by their id and `created_at`, since a restarted server numbers its runs
+from 1 again.
 """
 
 from __future__ import annotations
@@ -34,6 +36,12 @@ from praenora_dashboard.runs.timeline import FINISHED, RunTimeline
 POLL_S = 0.5
 LOST_AFTER = 6  # failed polls (3 s) before unfinished runs are closed as disconnected
 RUN_STATES = set(get_args(RunState))
+
+type RemoteKey = tuple[str, str]  # (id, created_at) of a run entry
+
+
+def _remote_key(entry: dict[str, Any]) -> RemoteKey:
+    return str(entry.get("id")), str(entry.get("created_at") or "")
 
 
 class AttachError(Exception):
@@ -112,8 +120,8 @@ class Attachment:
     def __init__(self, registry: AttachmentRegistry, address: str, token: str | None) -> None:
         self.registry, self.address, self.token = registry, address.rstrip("/"), token
         self.id = f"attach-{secrets.token_hex(4)}"
-        self.runs: dict[str, AttachedRun] = {}
-        self._skipped: set[str] = set()
+        self.runs: dict[RemoteKey, AttachedRun] = {}
+        self._skipped: set[RemoteKey] = set()
         self.error: str | None = None
         self._task: asyncio.Task[None] | None = None
         self._failures = 0
@@ -137,16 +145,18 @@ class Attachment:
 
     async def poll_once(self) -> bool:
         """Poll the server once; False (with `error` set) if it could not be reached."""
+        listed: set[RemoteKey] = set()
         try:
             entries = (await self.request("GET", "/v0/runs") or {}).get("runs") or []
             for entry in entries:
-                rid = str(entry.get("id"))
-                if rid in self.runs or rid in self._skipped:
+                key = _remote_key(entry)
+                listed.add(key)
+                if key in self.runs or key in self._skipped:
                     continue
                 if entry.get("state") in FINISHED and not self.registry.adopt_finished:
-                    self._skipped.add(rid)  # finished before we attached: not ours to replay
+                    self._skipped.add(key)  # finished before we attached: not ours to replay
                     continue
-                self._adopt(rid, entry)
+                self._adopt(key, entry)
         except (httpx.HTTPError, AttachError, ValueError) as exc:
             self.error = str(exc) or type(exc).__name__
             self._failures += 1
@@ -161,15 +171,17 @@ class Attachment:
             return False
         self.error = None
         self._failures = 0
-        for run in list(self.runs.values()):
+        for key, run in list(self.runs.items()):
             if run.done.is_set():
+                continue
+            if key not in listed:  # deleted, or the server restarted and its id names another run
+                self._close_gone(run)
                 continue
             try:
                 await self._follow(run)
             except AttachError as exc:
                 if exc.status == 404:  # the server no longer has it (`serve` deleted it)
-                    message = f"{self.address} no longer has run {run.remote_id}"
-                    self._close_run(run, {"name": "GONE", "message": message})
+                    self._close_gone(run)
             except (httpx.HTTPError, ValueError):
                 pass  # transient; the listing decides whether the server is gone
         return True
@@ -179,6 +191,10 @@ class Attachment:
         for run in self.runs.values():
             if not run.done.is_set():
                 self._close_run(run, error)
+
+    def _close_gone(self, run: AttachedRun) -> None:
+        message = f"{self.address} no longer has run {run.remote_id}"
+        self._close_run(run, {"name": "GONE", "message": message})
 
     def _close_run(self, run: AttachedRun, error: dict[str, Any]) -> None:
         hub = self.registry.manager.hub
@@ -192,7 +208,8 @@ class Attachment:
         run.done.set()
         hub.close_run(run.record.id)
 
-    def _adopt(self, rid: str, entry: dict[str, Any]) -> None:
+    def _adopt(self, key: RemoteKey, entry: dict[str, Any]) -> None:
+        rid = key[0]
         host = urlsplit(self.address).netloc or self.address
         workflow = entry.get("workflow")
         name = (workflow or {}).get("name") or entry.get("configuration") or "run"
@@ -205,7 +222,7 @@ class Attachment:
             started_at=entry.get("created_at") or _now(),
         )
         run = AttachedRun(self, rid, record)
-        self.runs[rid] = run
+        self.runs[key] = run
         self.registry.manager.adopt(run)
 
     async def _follow(self, run: AttachedRun) -> None:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import platform
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -16,7 +17,7 @@ from praenora_dashboard.api import attachments, fs, layouts, runs, runtimes, str
 from praenora_dashboard.api.auth import require_token
 from praenora_dashboard.api.deps import install_error_handlers
 from praenora_dashboard.api.hosts import HostCheck, allowed_hosts
-from praenora_dashboard.config import Settings
+from praenora_dashboard.config import SETTINGS_ENV, Settings
 from praenora_dashboard.services import Services
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -61,6 +62,14 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(stream.router, prefix="/api")
     _mount_static(app, settings.static_dir or STATIC_DIR)
     return app
+
+
+def create_app_from_env() -> FastAPI:
+    """The app of the settings `serve --reload` hands its worker process in `SETTINGS_ENV`.
+
+    Takes them out of the environment, so that the runs the worker launches don't inherit them
+    (they may hold the token)."""
+    return create_app(Settings.model_validate_json(os.environ.pop(SETTINGS_ENV)))
 
 
 def _mount_static(app: FastAPI, static_dir: Path) -> None:

@@ -37,6 +37,8 @@ def _workspace(s: Services, body: WorkspaceBody, id: str = "") -> Workspace:
     root = s.check_registrable(Path(body.root))
     if not root.is_dir():
         raise FileNotFoundError(f"{root} is not a directory")
+    for path in (*body.module_paths, *body.provider_paths, *body.catalog_paths):
+        s.check_registrable(root / Path(path).expanduser())  # as Workspace.resolved resolves it
     return Workspace(id=id, **{**body.model_dump(), "root": str(root)})
 
 

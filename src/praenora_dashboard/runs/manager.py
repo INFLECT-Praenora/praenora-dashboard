@@ -7,12 +7,13 @@ import contextlib
 import json
 import logging
 from collections import OrderedDict
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
 
 from pydantic import BaseModel, Field
 
-from praenora_dashboard.paths import PathNotAllowed, confine
+from praenora_dashboard.paths import confine
 from praenora_dashboard.runs.driver_cli import LiveRun, build_run_argv
 from praenora_dashboard.runs.hub import EventHub, Subscription
 from praenora_dashboard.runs.models import RunOverrides, RunRecord
@@ -66,18 +67,26 @@ class RunManager:
         self.max_live = max_live
         self.live: dict[str, Followed] = {}
         self._cache: OrderedDict[str, RunTimeline] = OrderedDict()
+        self._slots = 0  # launches in progress, and launched runs not yet reaped
 
     async def start(self, req: RunRequest) -> RunRecord:
-        if sum(isinstance(r, LiveRun) for r in self.live.values()) >= self.max_live:
+        if self._slots >= self.max_live:
             raise RunError(f"{self.max_live} runs are already running")
+        self._slots += 1  # before the first await, so that launches made at once see it
+        try:
+            live = await self._launch(req)
+        except BaseException:
+            self._slots -= 1
+            raise
+        asyncio.get_running_loop().create_task(self._reap(live, slot=True))
+        return live.record
+
+    async def _launch(self, req: RunRequest) -> LiveRun:
         runtime = await self.runtimes.ensure_fresh(req.runtime_id)
         if runtime.status != "ok":
             raise RunError(f"runtime {runtime.name} is {runtime.status}: {runtime.error}")
         ws = self.workspaces.require(req.workspace_id)
-        try:
-            config = confine(Path(ws.root) / req.config, [Path(ws.root)])
-        except PathNotAllowed as exc:
-            raise RunError(f"configuration {req.config} is outside the workspace") from exc
+        config = confine(Path(ws.root) / req.config, [Path(ws.root)])
         if not config.is_file():
             raise RunError(f"configuration {req.config} does not exist")
         cli = RuntimeCli(Path(runtime.binary))
@@ -108,8 +117,7 @@ class RunManager:
             record.state, record.error = "failed", {"name": "SPAWN_FAILED", "message": str(exc)}
             self.store.save(record)
             raise RunError(f"could not start {runtime.binary}: {exc}") from exc
-        asyncio.get_running_loop().create_task(self._reap(live))
-        return record
+        return live
 
     def adopt(self, run: Followed) -> None:
         """Follow a run this manager did not start (an attached one) until it is done."""
@@ -119,9 +127,11 @@ class RunManager:
     def _on_update(self, record: RunRecord) -> None:
         self.store.save(record)
 
-    async def _reap(self, live: Followed) -> None:
+    async def _reap(self, live: Followed, slot: bool = False) -> None:
         await live.done.wait()
         self.live.pop(live.record.id, None)
+        if slot:
+            self._slots -= 1
         self._remember(live.record.id, live.timeline)
 
     def _remember(self, run_id: str, timeline: RunTimeline) -> None:
@@ -144,12 +154,36 @@ class RunManager:
         return self.store.require(run_id)
 
     def timeline(self, run_id: str) -> RunTimeline:
+        """The run's timeline. A followed run's changes on the event loop: read it there."""
         live = self.live.get(run_id)
         if live is not None:
             return live.timeline
-        if run_id in self._cache:
+        timeline = self._cached(run_id)
+        if timeline is None:
+            timeline = self._replay(run_id)
+            self._remember(run_id, timeline)
+        return timeline
+
+    async def read_timeline[T](self, run_id: str, read: Callable[[RunTimeline], T]) -> T:
+        """`read` the run's timeline: on the event loop while the run is followed, as the loop
+        is changing it; in a thread once it is over, as nothing changes it then."""
+        live = self.live.get(run_id)
+        if live is not None:
+            return read(live.timeline)
+        timeline = self._cached(run_id)
+        if timeline is None:
+            timeline = await asyncio.to_thread(self._replay, run_id)
+            self._remember(run_id, timeline)
+        return await asyncio.to_thread(read, timeline)
+
+    def _cached(self, run_id: str) -> RunTimeline | None:
+        timeline = self._cache.get(run_id)
+        if timeline is not None:
             self._cache.move_to_end(run_id)
-            return self._cache[run_id]
+        return timeline
+
+    def _replay(self, run_id: str) -> RunTimeline:
+        """Load a run's timeline from its files."""
         record = self.store.require(run_id)
         timeline = load_run_timeline(record.paths())
         if record.state in ("failed", "stopped") and timeline.state not in (
@@ -158,7 +192,6 @@ class RunManager:
             "completed",
         ):
             timeline.state, timeline.error = record.state, record.error
-        self._remember(run_id, timeline)
         return timeline
 
     def subscribe(self, run_id: str) -> tuple[Subscription, dict[str, Any]]:

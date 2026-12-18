@@ -76,6 +76,14 @@ def test_timeline_queries() -> None:
     assert [r.idx for r in page] == [10, 11, 12, 13, 14]
 
 
+def test_zero_duration_stays_the_minimum() -> None:
+    timeline = RunTimeline(SCHEDULE)
+    for tick, duration in enumerate([0, 5, 3]):
+        timeline.apply(InvocationEvent(tick=tick, step="estimate", duration_ns=duration, end_ns=9))
+    stats = timeline.to_summary()["steps"]["estimate"]
+    assert (stats["min_ns"], stats["max_ns"]) == (0, 5)
+
+
 def test_apply_publishes_relative_times_and_active() -> None:
     timeline = RunTimeline(SCHEDULE)
     from praenora_dashboard.runs.ingest.logs import events_from_log, parse_log_line

@@ -51,7 +51,7 @@ export function applyEvents(summary: Summary, events: RunEvent[]): Summary {
         s.module = e.module ?? s.module;
         s.count += 1;
         s.total_ns += e.duration_ns;
-        s.min_ns = Math.min(s.min_ns || e.duration_ns, e.duration_ns);
+        s.min_ns = Math.min(s.min_ns ?? e.duration_ns, e.duration_ns);
         s.max_ns = Math.max(s.max_ns || 0, e.duration_ns);
         steps[e.step] = s;
         if (["starting", "ready", "created"].includes(out.state)) out.state = "running";

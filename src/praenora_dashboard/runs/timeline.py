@@ -142,7 +142,9 @@ class RunTimeline:
             stats.module = event.module or stats.module
             stats.count += 1
             stats.total_ns += event.duration_ns
-            stats.min_ns = min(stats.min_ns or event.duration_ns, event.duration_ns)
+            stats.min_ns = (
+                event.duration_ns if stats.min_ns is None else min(stats.min_ns, event.duration_ns)
+            )
             stats.max_ns = max(stats.max_ns or 0, event.duration_ns)
             if self.state in ("starting", "ready", "created"):
                 self.state = "running"

@@ -20,6 +20,15 @@ describe("applyEvents", () => {
     expect(summary.started_at).toBe(final.started_at);
   });
 
+  it("keeps a 0 ns duration as the step's minimum", () => {
+    const initial = fixture.initial as unknown as Summary;
+    const events: RunEvent[] = [0, 5, 3].map((duration_ns, tick) => ({
+      kind: "invocation", tick, step: "estimate", duration_ns, end_ns: 9, rel_end_ns: 9,
+    }));
+    const { min_ns, max_ns } = applyEvents(initial, events).steps.estimate;
+    expect([min_ns, max_ns]).toEqual([0, 5]);
+  });
+
   it("does not mutate the summary it was given", () => {
     const initial = fixture.initial as unknown as Summary;
     const before = JSON.stringify(initial);

@@ -35,6 +35,8 @@ interface State {
   graph: WorkflowGraph | null;
   summary: Summary | null;
   live: boolean;
+  /** The run stream dropped and is being reopened. */
+  reconnecting: boolean;
   cursor: { mode: CursorMode; pos: number; speed: number };
   selection: Selection | null;
 
@@ -55,6 +57,12 @@ interface State {
 
 let closeStream: (() => void) | null = null;
 
+/** Waits before reopening a dropped run stream: doubled after each failed attempt, up to the max. */
+const RECONNECT_MS = 500;
+const RECONNECT_MAX_MS = 10_000;
+/** Close codes of a server that refused the stream (no token, no such run): reopening won't help. */
+const REFUSED = new Set([4401, 4404]);
+
 function lastPos(summary: Summary | null): number {
   return summary ? Math.max(0, positions(summary).length - 1) : 0;
 }
@@ -70,6 +78,7 @@ export const useStore = create<State>((set, get) => ({
   graph: null,
   summary: null,
   live: false,
+  reconnecting: false,
   cursor: { mode: "paused", pos: 0, speed: 4 },
   selection: null,
 
@@ -108,7 +117,7 @@ export const useStore = create<State>((set, get) => ({
   selectRun: async (id) => {
     closeStream?.();
     closeStream = null;
-    set({ runId: id, run: null, graph: null, summary: null, live: false, selection: null });
+    set({ runId: id, run: null, graph: null, summary: null, live: false, reconnecting: false, selection: null });
     if (!id) return;
     try {
       const [run, graph] = await Promise.all([api.run(id), api.runGraph(id).catch(() => null)]);
@@ -118,14 +127,36 @@ export const useStore = create<State>((set, get) => ({
       get().setError(e);
       return;
     }
+    // A dropped stream is reopened while the run stays selected; the server's hello resyncs it.
+    let close: (() => void) | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let delay = RECONNECT_MS;
+    let synced = false;
+    closeStream = () => {
+      clearTimeout(timer);
+      close?.();
+    };
     const connect = () => {
-      closeStream = openStream(
+      let ended = false;
+      close = openStream(
         id,
         (message) => {
           if (get().runId !== id) return;
           if (message.type === "hello") {
             const summary = message.summary;
-            set({ summary, live: message.live, cursor: cursorOnHello(summary, message.live, get().cursor) });
+            const cursor = get().cursor;
+            delay = RECONNECT_MS;
+            set({
+              summary,
+              live: message.live,
+              reconnecting: false,
+              // A resync leaves a cursor the user moved where it was.
+              cursor:
+                synced && cursor.mode !== "live"
+                  ? { ...cursor, pos: clampPos(summary, cursor.pos) }
+                  : cursorOnHello(summary, message.live, cursor),
+            });
+            synced = true;
           } else if (message.type === "events") {
             const summary = applyEvents(get().summary ?? emptySummary(), message.events);
             const cursor = get().cursor;
@@ -135,16 +166,25 @@ export const useStore = create<State>((set, get) => ({
             });
             if (message.events.some((e) => e.kind === "run.state")) void get().refreshRuns();
           } else if (message.type === "end") {
+            ended = true;
             const cursor = get().cursor;
             set({ live: false, cursor: cursor.mode === "live" ? { ...cursor, mode: "paused" } : cursor });
             void get().refreshRuns();
           } else if (message.type === "resync") {
-            closeStream?.();
+            close?.();
             connect();
           }
         },
-        () => {
-          if (get().runId === id) set({ live: false });
+        (code) => {
+          if (get().runId !== id || ended) return;
+          if (REFUSED.has(code)) {
+            set({ live: false, reconnecting: false });
+            if (code === 4401) get().setNeedsToken(true);
+            return;
+          }
+          set({ reconnecting: true });
+          timer = setTimeout(connect, delay);
+          delay = Math.min(delay * 2, RECONNECT_MAX_MS);
         },
       );
     };

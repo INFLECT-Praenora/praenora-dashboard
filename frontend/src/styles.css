@@ -39,6 +39,7 @@ main { flex: 1; min-height: 0; }
 .playback input[type="range"] { width: 220px; }
 .playback .position { margin-left: 6px; font-variant-numeric: tabular-nums; }
 .playback .live { color: var(--critical); }
+.playback .reconnecting { margin-left: 6px; color: var(--warning); }
 .playback .live.on { background: var(--critical); border-color: var(--critical); color: #fff; }
 
 .menu { position: relative; }

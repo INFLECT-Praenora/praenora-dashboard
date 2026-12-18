@@ -8,6 +8,7 @@ import { SeriesPlot } from "../components/SeriesPlot";
 import { useThrottled } from "../hooks/useThrottled";
 import { detectRenderers, findRecordArrays, seriesArrays, type RendererKind } from "../inspect/renderers";
 import { useFocus, useStore } from "../state/store";
+import { MessageCache } from "./messageCache";
 import { usePanelParams } from "./params";
 
 interface Params {
@@ -15,7 +16,11 @@ interface Params {
   showLookups: boolean;
 }
 
-const records = new Map<string, TraceRecord>();
+// Records fetched for the selected run (a run's messages can be large): dropped when another run
+// is selected, whether or not the inspector is open.
+const records = new MessageCache(256);
+records.select(useStore.getState().runId);
+useStore.subscribe((state) => records.select(state.runId));
 
 function matchesEdge(entry: TraceEntry, edge: GraphEdge): boolean {
   if (!edge.target.startsWith("outputs.")) {
@@ -33,16 +38,16 @@ function Message({ runId, entry, kind, onKind }: {
   const key = `${runId}:${entry.idx}`;
   // Keep showing the previous message of this port until the new one arrives.
   const [loaded, setLoaded] = useState<{ key: string; record: TraceRecord } | null>(() => {
-    const cached = records.get(key);
+    const cached = records.get(runId, entry.idx);
     return cached ? { key, record: cached } : null;
   });
   const setError = useStore((s) => s.setError);
   useEffect(() => {
-    const cached = records.get(key);
+    const cached = records.get(runId, entry.idx);
     if (cached) return setLoaded({ key, record: cached });
     let current = true;
     api.message(runId, entry.idx).then((r) => {
-      records.set(key, r);
+      records.set(runId, entry.idx, r);
       if (current) setLoaded({ key, record: r });
     }, setError);
     return () => {

@@ -8,6 +8,7 @@ const SPEEDS = [1, 2, 4, 10, 25, 100];
 export function PlaybackBar() {
   const summary = useStore((s) => s.summary);
   const live = useStore((s) => s.live);
+  const reconnecting = useStore((s) => s.reconnecting);
   const cursor = useStore((s) => s.cursor);
   const { setPos, stepBy, play, pause, followLive, setSpeed } = useStore();
   const focus = useFocus();
@@ -43,7 +44,12 @@ export function PlaybackBar() {
     return () => window.removeEventListener("keydown", onKey);
   }, [play, pause, stepBy]);
 
-  if (!summary) return <div className="playback muted">no run selected</div>;
+  const notice = reconnecting && (
+    <span className="reconnecting" title="the connection to the server dropped; its data is not updated meanwhile">
+      reconnecting…
+    </span>
+  );
+  if (!summary) return <div className="playback muted">{notice || "no run selected"}</div>;
   const playing = cursor.mode === "playing";
   return (
     <div className="playback">
@@ -74,6 +80,7 @@ export function PlaybackBar() {
         {cursor.mode === "live" && live ? "live" : cursor.mode} · tick {focus.tick ?? "–"} · {focus.step ?? "–"}
         <span className="muted"> ({count ? Math.min(cursor.pos, count - 1) + 1 : 0}/{count})</span>
       </span>
+      {notice}
     </div>
   );
 }

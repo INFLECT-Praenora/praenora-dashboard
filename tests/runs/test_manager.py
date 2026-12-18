@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from praenora_dashboard.db import Database
+from praenora_dashboard.paths import PathNotAllowed
 from praenora_dashboard.runs.hub import EventHub
 from praenora_dashboard.runs.manager import RunError, RunManager, RunRequest
 from praenora_dashboard.runs.models import RunOverrides
@@ -113,7 +114,7 @@ async def test_missing_runtime_refused(fake_runtime, tmp_path: Path) -> None:
 async def test_config_outside_workspace_refused(fake_runtime, tmp_path: Path) -> None:
     env = Env(tmp_path)
     request = await env.request(fake_runtime())
-    with pytest.raises(RunError, match="outside"):
+    with pytest.raises(PathNotAllowed, match="outside"):  # 403, as for graph and validate
         await env.manager.start(request.model_copy(update={"config": "../../conftest.py"}))
 
 

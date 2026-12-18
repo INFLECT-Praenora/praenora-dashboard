@@ -20,8 +20,11 @@ from pathlib import Path
 
 import httpx
 
+from praenora_dashboard.paths import confine
+
 ARCHIVE_RE = re.compile(
-    r"^praenora-(?P<kind>runtime|examples)-(?P<version>[^-]+)-(?P<platform>(?:macos|linux|windows)-[a-z0-9_]+)"
+    r"^praenora-(?P<kind>runtime|examples)-(?P<version>\d+\.\d+\.\d+(?:[-.][0-9A-Za-z.]+)?)"
+    r"-(?P<platform>(?:macos|linux|windows)-[a-z0-9_]+)"
     r"-(?P<compiler>[a-z0-9]+)-(?P<build>release|debug)\.(?P<ext>tar\.xz|zip)$"
 )
 
@@ -193,7 +196,7 @@ async def install_release(
     `examples` (its examples archive) unpacked over it when given. Nothing is installed unless
     every archive is verified and unpacked."""
     dest_root.mkdir(parents=True, exist_ok=True)
-    target = dest_root / asset.version / asset.platform
+    target = confine(dest_root / asset.version / asset.platform, [dest_root])  # it is replaced
     with tempfile.TemporaryDirectory(dir=dest_root) as tmp:
         async with client.client() as http:
             archive = await _download(http, asset, Path(tmp))

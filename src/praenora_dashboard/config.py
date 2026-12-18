@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable
 from pathlib import Path
 
 import platformdirs
@@ -11,6 +12,7 @@ from pydantic import BaseModel, Field
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 TOKEN_ENV = "PRAENORA_DASHBOARD_TOKEN"
+ALLOWED_ROOTS_ENV = "PRAENORA_DASHBOARD_ALLOWED_ROOTS"  # separated by os.pathsep
 GITHUB_TOKEN_ENV = "GITHUB_TOKEN"
 
 
@@ -29,15 +31,19 @@ class Settings(BaseModel):
     github_token: str | None = None
     static_dir: Path | None = None
     allowed_roots: list[Path] = Field(default_factory=list)
-    """When set, runtimes, workspaces and imports may only be registered under these."""
+    """When set, runtimes, workspaces (with their search paths) and imports may only be
+    registered under these."""
     max_live_runs: int = 4
     allowed_hosts: list[str] = Field(default_factory=list)  # Host names beyond loopback
 
     @classmethod
-    def from_env(cls, **overrides: object) -> Settings:
+    def from_env(cls, allowed_roots: Iterable[Path] = (), **overrides: object) -> Settings:
+        """The environment's settings: `overrides` replace them, `allowed_roots` add to its own."""
+        env_roots = os.environ.get(ALLOWED_ROOTS_ENV, "").split(os.pathsep)
         values: dict[str, object] = {
             "token": os.environ.get(TOKEN_ENV) or None,
             "github_token": os.environ.get(GITHUB_TOKEN_ENV) or None,
+            "allowed_roots": [*(Path(root) for root in env_roots if root), *allowed_roots],
         }
         values.update({k: v for k, v in overrides.items() if v is not None})
         return cls.model_validate(values)

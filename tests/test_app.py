@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -81,8 +82,23 @@ def test_serve_takes_allowed_roots(tmp_path: Path, monkeypatch) -> None:
 
     apps: list[object] = []
     monkeypatch.setattr(uvicorn, "run", lambda app, **k: apps.append(app))
+    monkeypatch.delenv("PRAENORA_DASHBOARD_ALLOWED_ROOTS", raising=False)
     a, b = tmp_path / "a", tmp_path / "b"
     assert main(["serve", "--data-dir", str(tmp_path), "--allow-root", str(a),
                  "--allow-root", str(b)]) == 0  # fmt: skip
     (app,) = apps
     assert app.state.settings.allowed_roots == [a, b]  # pyright: ignore[reportAttributeAccessIssue]
+
+
+def test_serve_adds_the_allowed_roots_of_the_environment(tmp_path: Path, monkeypatch) -> None:
+    import uvicorn
+
+    from praenora_dashboard.cli import main
+
+    apps: list[object] = []
+    monkeypatch.setattr(uvicorn, "run", lambda app, **k: apps.append(app))
+    a, b, c = tmp_path / "a", tmp_path / "b", tmp_path / "c"
+    monkeypatch.setenv("PRAENORA_DASHBOARD_ALLOWED_ROOTS", os.pathsep.join([str(a), "", str(b)]))
+    assert main(["serve", "--data-dir", str(tmp_path), "--allow-root", str(c)]) == 0
+    (app,) = apps
+    assert app.state.settings.allowed_roots == [a, b, c]  # pyright: ignore[reportAttributeAccessIssue]

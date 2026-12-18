@@ -7,7 +7,13 @@ import sys
 from pathlib import Path
 
 from praenora_dashboard import __version__
-from praenora_dashboard.config import DEFAULT_HOST, DEFAULT_PORT, TOKEN_ENV, Settings
+from praenora_dashboard.config import (
+    ALLOWED_ROOTS_ENV,
+    DEFAULT_HOST,
+    DEFAULT_PORT,
+    TOKEN_ENV,
+    Settings,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -35,7 +41,8 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         type=Path,
         metavar="DIR",
-        help="register runtimes, workspaces and imports only under DIR (repeatable; default: any)",
+        help="register runtimes, workspaces (with their search paths) and imports only under DIR "
+        f"(repeatable; added to those of {ALLOWED_ROOTS_ENV}; default: any)",
     )
     serve.add_argument(
         "--insecure",

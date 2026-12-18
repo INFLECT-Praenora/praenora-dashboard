@@ -16,9 +16,12 @@ workflows, watching their telemetry live, and replaying finished runs.
   from the version string: the runtime's `develop` branch (the next release in progress) reports
   the last released version.
 - The server must never read or serve a file outside the registered roots (workspace roots,
-  runtime roots, the data directory). Use `praenora_dashboard.paths.confine()`. The one exception
-  is folder browsing (`GET /api/fs/dirs`, `api/fs.py`): it lists the names of a folder's
-  subfolders, never file names or contents, and stays inside `allowed_roots` when those are set.
+  runtime roots, the data directory). Use `praenora_dashboard.paths.confine()`. With allowed
+  roots (`--allow-root`, `PRAENORA_DASHBOARD_ALLOWED_ROOTS`), everything an operator registers
+  goes through `Services.check_registrable()`: runtimes, imports, workspace roots and their search
+  paths (resolved against the root, as the runtime gets them). The one exception is folder
+  browsing (`GET /api/fs/dirs`, `api/fs.py`): it lists the names of a folder's subfolders, never
+  file names or contents, and stays inside `allowed_roots` when those are set.
 - Releases, `v*` tags and release assets are made only by the Build workflow and by publishing
   its drafts, never by hand ([Releasing](#releasing)).
 

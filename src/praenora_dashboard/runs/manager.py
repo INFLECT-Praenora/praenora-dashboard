@@ -12,7 +12,7 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, Field
 
-from praenora_dashboard.paths import PathNotAllowed, confine
+from praenora_dashboard.paths import confine
 from praenora_dashboard.runs.driver_cli import LiveRun, build_run_argv
 from praenora_dashboard.runs.hub import EventHub, Subscription
 from praenora_dashboard.runs.models import RunOverrides, RunRecord
@@ -74,10 +74,7 @@ class RunManager:
         if runtime.status != "ok":
             raise RunError(f"runtime {runtime.name} is {runtime.status}: {runtime.error}")
         ws = self.workspaces.require(req.workspace_id)
-        try:
-            config = confine(Path(ws.root) / req.config, [Path(ws.root)])
-        except PathNotAllowed as exc:
-            raise RunError(f"configuration {req.config} is outside the workspace") from exc
+        config = confine(Path(ws.root) / req.config, [Path(ws.root)])
         if not config.is_file():
             raise RunError(f"configuration {req.config} does not exist")
         cli = RuntimeCli(Path(runtime.binary))

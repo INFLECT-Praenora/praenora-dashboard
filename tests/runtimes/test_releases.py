@@ -3,7 +3,9 @@ from pathlib import Path
 
 import pytest
 
+from praenora_dashboard.paths import PathNotAllowed
 from praenora_dashboard.runtimes.releases import (
+    ReleaseAsset,
     ReleaseClient,
     ReleaseError,
     host_platform,
@@ -84,6 +86,25 @@ async def test_install_release_verifies_and_extracts(tmp_path: Path) -> None:
     root = await install_release(c, asset, tmp_path / "runtimes")
     assert (root / "bin" / "praenora").is_file()
     assert root.is_relative_to(tmp_path / "runtimes")
+
+
+async def test_list_takes_only_archives_whose_version_is_a_version() -> None:
+    build = "macos-arm64-appleclang21-release.tar.xz"
+    names = [f"praenora-runtime-{version}-{build}" for version in ("..", "x", "0.4", "0.4.0-rc.1")]
+    (release,) = await fake_github([release_doc("0.4.0", names)], {}).list_releases()
+    assert [asset.version for asset in release.assets] == ["0.4.0-rc.1"]
+
+
+async def test_install_release_stays_in_its_directory(tmp_path: Path) -> None:
+    # An asset not taken from a release list: its version leads out of the runtimes directory
+    outside = tmp_path / "macos-arm64" / "kept"
+    outside.mkdir(parents=True)
+    files = with_checksums({ARCHIVE: tar_xz({"x/bin/praenora": b"x"})})
+    asset = ReleaseAsset("..", ARCHIVE, "macos-arm64", "appleclang21", "release", BASE + ARCHIVE,
+                         BASE + ARCHIVE + ".sha256")  # fmt: skip
+    with pytest.raises(PathNotAllowed):
+        await install_release(fake_github([], files), asset, tmp_path / "runtimes")
+    assert outside.is_dir()
 
 
 async def test_install_release_rejects_bad_checksum(tmp_path: Path) -> None:

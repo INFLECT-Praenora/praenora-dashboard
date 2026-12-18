@@ -62,11 +62,14 @@ def test_runtime_and_workspace_endpoints(client: TestClient, fake_runtime) -> No
 
 def test_config_outside_workspace_is_forbidden(client: TestClient, fake_runtime) -> None:
     rt_id, ws_id = setup_run_env(client, fake_runtime())
-    response = client.get(
-        f"/api/workspaces/{ws_id}/graph",
-        params={"config": "../../conftest.py", "runtime_id": rt_id},
-    )
-    assert response.status_code == 403
+    outside = {"config": "../../conftest.py", "runtime_id": rt_id}
+    graph = client.get(f"/api/workspaces/{ws_id}/graph", params=outside)
+    assert graph.status_code == 403
+    validate = client.post(f"/api/workspaces/{ws_id}/validate", json=outside)
+    assert validate.status_code == 403
+    run = client.post("/api/runs", json={**outside, "workspace_id": ws_id})
+    assert run.status_code == 403, run.text
+    assert client.get("/api/runs").json() == []
 
 
 def test_validate_reports_diagnostics(client: TestClient, fake_runtime) -> None:
@@ -185,6 +188,27 @@ def test_allowed_roots_confine_registration(tmp_path: Path, fake_runtime) -> Non
         assert c.post("/api/runtimes", json={"path": str(binary)}).status_code == 403
         assert c.post("/api/workspaces", json={"name": "x", "root": str(WS)}).status_code == 403
         assert c.post("/api/runs/import", json={"path": str(FIXTURES)}).status_code == 403
+
+
+def test_allowed_roots_confine_search_paths(tmp_path: Path) -> None:
+    allowed = tmp_path / "allowed"
+    root = allowed / "ws"
+    (root / "modules").mkdir(parents=True)
+    (root / "out").symlink_to(tmp_path)
+    settings = Settings(data_dir=tmp_path / "data", allowed_roots=[allowed])
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as c:
+        for field in ("module_paths", "provider_paths", "catalog_paths"):
+            for path in ("../..", "out", str(tmp_path)):
+                body = {"name": "x", "root": str(root), field: [path]}
+                assert c.post("/api/workspaces", json=body).status_code == 403, (field, path)
+        inside = ["modules", "..", str(allowed)]
+        body = {"name": "x", "root": str(root), "module_paths": inside}
+        made = c.post("/api/workspaces", json=body)
+        assert made.status_code == 201, made.text
+        assert made.json()["module_paths"] == inside  # kept as given
+        body = {"name": "x", "root": str(root), "catalog_paths": ["../.."]}
+        assert c.put(f"/api/workspaces/{made.json()['id']}", json=body).status_code == 403
+        assert c.get("/api/workspaces").json()[0]["catalog_paths"] == []
 
 
 def test_a_release_installed_with_its_examples_offers_them_as_a_workspace(tmp_path: Path) -> None:

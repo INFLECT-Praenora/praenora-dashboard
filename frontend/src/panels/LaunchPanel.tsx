@@ -1,14 +1,31 @@
 import { useEffect, useState } from "react";
 import { api, type WorkspaceBody } from "../api/client";
-import type { ConfigEntry, ErrorDoc, RunOverrides } from "../api/types";
+import type { ConfigEntry, ErrorDoc, RunCwd, RunOverrides, Workspace } from "../api/types";
 import { PathInput } from "../components/PathInput";
 import { useStore } from "../state/store";
 
 const lines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
 
-function WorkspaceForm({ onDone }: { onDone: () => void }) {
+const RUN_CWD_NOTE: Record<RunCwd, string> = {
+  run: "Runs start in their own run directory, where the dashboard keeps their files.",
+  config:
+    "Runs start in the configuration's directory, as praenora run started there from the command line " +
+    "does, for modules that resolve relative paths against the current directory. The server must be " +
+    "able to write there: what runs write there stays in the workspace, shared by the runs of its " +
+    "configurations in that directory, even those running at once.",
+};
+
+/** Adds a workspace, or edits `initial`. */
+function WorkspaceForm({ initial, onDone }: { initial?: Workspace; onDone: () => void }) {
   const { setError, refreshWorkspaces } = useStore();
-  const [form, setForm] = useState({ name: "", root: "", modules: "", providers: "", catalogs: "" });
+  const [form, setForm] = useState({
+    name: initial?.name ?? "",
+    root: initial?.root ?? "",
+    modules: initial?.module_paths.join("\n") ?? "",
+    providers: initial?.provider_paths.join("\n") ?? "",
+    catalogs: initial?.catalog_paths.join("\n") ?? "",
+  });
+  const [runCwd, setRunCwd] = useState<RunCwd>(initial?.run_cwd ?? "run");
   const save = async () => {
     const body: WorkspaceBody = {
       name: form.name,
@@ -16,9 +33,10 @@ function WorkspaceForm({ onDone }: { onDone: () => void }) {
       module_paths: lines(form.modules),
       provider_paths: lines(form.providers),
       catalog_paths: lines(form.catalogs),
+      run_cwd: runCwd,
     };
     try {
-      await api.createWorkspace(body);
+      await (initial ? api.updateWorkspace(initial.id, body) : api.createWorkspace(body));
       await refreshWorkspaces();
       onDone();
     } catch (e) {
@@ -43,8 +61,16 @@ function WorkspaceForm({ onDone }: { onDone: () => void }) {
       {field("modules", "Module search paths, one per line (relative to the root or absolute)", "paths")}
       {field("providers", "Provider search paths", "paths")}
       {field("catalogs", "Catalog paths", "paths")}
+      <label className="field">
+        <span>Start runs in</span>
+        <select value={runCwd} onChange={(e) => setRunCwd(e.target.value as RunCwd)}>
+          <option value="run">the run's directory (default)</option>
+          <option value="config">the configuration's directory</option>
+        </select>
+      </label>
+      <div className="muted small">{RUN_CWD_NOTE[runCwd]}</div>
       <div className="form-row">
-        <button disabled={!form.name || !form.root} onClick={save}>Add workspace</button>
+        <button disabled={!form.name || !form.root} onClick={save}>{initial ? "Save workspace" : "Add workspace"}</button>
         <button onClick={onDone}>Cancel</button>
       </div>
     </div>
@@ -57,7 +83,7 @@ export function LaunchPanel() {
   const [runtimeId, setRuntimeId] = useState("");
   const [configs, setConfigs] = useState<ConfigEntry[]>([]);
   const [config, setConfig] = useState("");
-  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<"new" | "selected" | null>(null);
   const [overrides, setOverrides] = useState<RunOverrides>({ trace_messages: true, trace_timings: true });
   const [report, setReport] = useState<{ ok: boolean; text: string; diagnostics?: ErrorDoc["diagnostics"] } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -82,6 +108,7 @@ export function LaunchPanel() {
     }, setError);
   }, [wsId, setError]);
 
+  const workspace = workspaces.find((w) => w.id === wsId);
   const runtime = runtimes.find((r) => r.id === runtimeId);
   const canTime = runtime?.info?.capabilities.trace_timings ?? false;
 
@@ -122,15 +149,22 @@ export function LaunchPanel() {
           <select value={wsId} onChange={(e) => setWsId(e.target.value)}>
             {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
           </select>
-          <button onClick={() => setAdding(!adding)}>{adding ? "Close" : "New…"}</button>
+          <button onClick={() => setEditing(editing === "new" ? null : "new")}>{editing === "new" ? "Close" : "New…"}</button>
+          {workspace && (
+            <button onClick={() => setEditing(editing === "selected" ? null : "selected")}>
+              {editing === "selected" ? "Close" : "Edit…"}
+            </button>
+          )}
           {wsId && (
-            <button onClick={() => api.deleteWorkspace(wsId).then(() => { setWsId(""); return refreshWorkspaces(); }, setError)}>
+            <button onClick={() => api.deleteWorkspace(wsId).then(() => { setWsId(""); setEditing(null); return refreshWorkspaces(); }, setError)}>
               Remove
             </button>
           )}
         </div>
       </label>
-      {adding && <WorkspaceForm onDone={() => setAdding(false)} />}
+      {workspace?.run_cwd === "config" && editing !== "selected" && <div className="muted small">{RUN_CWD_NOTE.config}</div>}
+      {editing === "new" && <WorkspaceForm onDone={() => setEditing(null)} />}
+      {editing === "selected" && workspace && <WorkspaceForm key={workspace.id} initial={workspace} onDone={() => setEditing(null)} />}
       <label className="field">
         <span>Configuration</span>
         <select value={config} onChange={(e) => setConfig(e.target.value)}>

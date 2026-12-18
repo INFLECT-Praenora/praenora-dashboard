@@ -102,9 +102,10 @@ def test_serve_reload_hands_its_settings_to_a_reloading_worker(tmp_path: Path, m
     monkeypatch.setattr(uvicorn, "run", lambda *a, **k: calls.append((a, k)))
     monkeypatch.setenv(SETTINGS_ENV, "")  # so that the test's end removes what main sets
     monkeypatch.delenv("PRAENORA_DASHBOARD_ALLOWED_ROOTS", raising=False)
-    a = tmp_path / "a"
+    a, preload = tmp_path / "a", tmp_path / "preload.toml"
+    preload.write_text("")
     assert main(["serve", "--data-dir", str(tmp_path), "--port", "9000", "--token", "s3cret",
-                 "--allow-root", str(a), "--reload"]) == 0  # fmt: skip
+                 "--allow-root", str(a), "--preload", str(preload), "--reload"]) == 0  # fmt: skip
     ((args, kwargs),) = calls
     assert args == ("praenora_dashboard.app:create_app_from_env",)
     assert kwargs["factory"] is True and kwargs["reload"] is True
@@ -115,6 +116,7 @@ def test_serve_reload_hands_its_settings_to_a_reloading_worker(tmp_path: Path, m
     settings = app.state.settings
     assert (settings.data_dir, settings.port, settings.token) == (tmp_path, 9000, "s3cret")
     assert settings.allowed_roots == [a]
+    assert settings.preload == preload
     assert SETTINGS_ENV not in os.environ  # runs the worker launches don't inherit the token
 
 

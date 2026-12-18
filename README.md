@@ -35,6 +35,16 @@ Runtimes panel then offers its example workflows as a workspace (*Add examples w
 on a runtime's own control-API server (`praenora serve`, `praenora run --listen`) can be followed
 too: *Runs → Attach to a runtime server*.
 
+Runs start in their own directory under the data directory, where the dashboard keeps their logs,
+status and output. Some modules resolve relative paths against the current directory (runtime
+v0.3.0 gives them no other base), and work only when `praenora run` starts in the workflow's
+directory. For them, set the workspace's *Start runs in* to *the configuration's directory*
+(*New…* or *Edit…* in the Launch panel; `"run_cwd": "config"` through the API): its runs then
+start in their configuration file's directory, while their own files still go to the run
+directory. What such modules write there (a `sessions/` folder, say) stays in the workspace, shared
+by the runs of that directory, even those running at once, and the server must be able to write
+there: in a read-only directory, those modules fail.
+
 The panels (drag their tabs to rearrange; *Layout* saves, loads, exports and resets arrangements):
 
 | Panel | Shows |
@@ -50,12 +60,36 @@ Replay: space plays and pauses, ← and → step (shift for 10), the slider scru
 paused and stepped back through while it keeps running; *live* returns to following it.
 
 `praenora-dashboard serve --help` lists the options (`--host`, `--port`, `--data-dir`,
-`--token`, `--allow-host`, `--allow-root`). Without a token the server answers only requests
+`--token`, `--allow-host`, `--allow-root`, `--preload`). Without a token the server answers only requests
 addressed to a loopback name (or one given with `--allow-host`), and it refuses to listen beyond
 loopback unless `--insecure` is given: whoever can reach it can run programs on the machine.
 With `--allow-root DIR` (repeatable), or directories in `PRAENORA_DASHBOARD_ALLOWED_ROOTS`
 (separated as in `PATH`), runtimes, workspaces with their module, provider and catalog paths, and
 imported runs are registered only under them (and the runtimes the dashboard installed).
+
+With `--preload FILE`, or `PRAENORA_DASHBOARD_PRELOAD`, the server registers at start the local
+runtimes and the workspaces a TOML file names, unless one with the same root is registered already:
+
+```toml
+[[runtime]]
+path = "/opt/praenora-prototype/stage"  # the binary, a build directory or an installation prefix
+name = "praenora-prototype"             # optional
+
+[[workspace]]
+name = "praenora-prototype"
+root = "/opt/praenora-prototype/workflow"
+module_paths = ["/opt/praenora-prototype/stage/lib/praenora/modules"]
+catalog_paths = ["/opt/praenora-prototype/stage/share/praenora/module-catalog"]
+run_cwd = "config"                      # optional, as provider_paths
+```
+
+A relative `path` or `root` is relative to the file's directory; search paths are relative to the
+workspace's root, as in the Workspaces panel. Entries already registered are left as they are, so
+changes made in the dashboard survive a restart, and nothing is removed; an entry deleted in the
+dashboard comes back at the next start. The server does not start when the file is invalid or an
+entry can't be registered: outside the allowed roots, without `bin/praenora`, or a root that is not
+a directory. A derived container image can keep the image's entry point and set
+`PRAENORA_DASHBOARD_PRELOAD` (see [AGENTS.md](AGENTS.md#container-image)).
 
 ## Container image
 
@@ -85,6 +119,8 @@ Differences from a local install:
   Desktop) or, on Linux, reachable with `--network host`.
 - **Files**: the server runs as uid 1000; on Linux, give `--user $(id -u):$(id -g)` to write
   into bind mounts as yourself. Without `-v …:/data`, runtimes and runs go with the container.
+  A workspace whose runs start in the configuration's directory, and whose modules write there,
+  must be writable by that user: not mounted `:ro`, nor copied into an image as root.
 - **Speed**: native on x86_64 Linux; slower on Docker Desktop's bind mounts; emulated, and much
   slower, on Apple silicon or other ARM machines, where the wheel and the runtime's native
   archive are the better choice.

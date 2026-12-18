@@ -4,6 +4,8 @@ Answers `version`, `--help`, `run --help`, `graph`, `catalog show`, `validate` f
 and `run` by writing the fixture's log, message trace, outputs and status into the requested
 paths tick by tick, sleeping FAKE_PRAENORA_DELAY seconds per tick. SIGINT stops at the next tick
 boundary with exit 130. FAKE_PRAENORA_EXIT=3 makes `validate` and `run` fail validation.
+`run` writes its working directory into `<output-dir>/cwd.txt`; with FAKE_PRAENORA_READS, it fails
+at tick 0, as a module would, unless that path (relative to the working directory) exists.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ from pathlib import Path
 FIXTURE = Path(os.environ["FAKE_PRAENORA_FIXTURE"])
 DELAY = float(os.environ.get("FAKE_PRAENORA_DELAY", "0"))
 FORCED_EXIT = int(os.environ.get("FAKE_PRAENORA_EXIT", "0"))
+READS = os.environ.get("FAKE_PRAENORA_READS", "")
 STOP = False
 
 CONFIG_ERROR = {
@@ -77,6 +80,11 @@ def run(args: list[str]) -> int:
     trace_pos = 0
     ticks = 0
     (out / "outputs").mkdir(parents=True, exist_ok=True)
+    (out / "cwd.txt").write_text(os.getcwd())
+    if READS and not Path(READS).exists():
+        message = f"step 'estimate': invoke failed at tick 0 with status 4 (NOT_FOUND): no {READS}"
+        emit({"ok": False, "error": {"code": 400, "name": "STEP_FAILED", "message": message}})
+        return 4
     shutil.copy(FIXTURE / "out" / "run-record.json", out / "run-record.json")
     write_status(status_file, final_status, "running", 0)
 

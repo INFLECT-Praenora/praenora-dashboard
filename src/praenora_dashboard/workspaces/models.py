@@ -7,6 +7,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+RunCwd = Literal["run", "config"]
+"""Where a workspace's runs start: in their run directory, or in their configuration's."""
+
 
 class Workspace(BaseModel):
     """A directory of workflow configurations and the search paths their runs need."""
@@ -17,6 +20,7 @@ class Workspace(BaseModel):
     module_paths: list[str] = Field(default_factory=list)
     provider_paths: list[str] = Field(default_factory=list)
     catalog_paths: list[str] = Field(default_factory=list)
+    run_cwd: RunCwd = "run"
 
     def resolved(self, paths: list[str]) -> list[str]:
         root = Path(self.root).expanduser()
@@ -24,6 +28,17 @@ class Workspace(BaseModel):
 
     def config_path(self, config: str) -> Path:
         return (Path(self.root).expanduser() / config).resolve()
+
+
+class WorkspaceBody(BaseModel):
+    """A workspace to register or change: its search paths are relative to its root."""
+
+    name: str
+    root: str
+    module_paths: list[str] = Field(default_factory=list)
+    provider_paths: list[str] = Field(default_factory=list)
+    catalog_paths: list[str] = Field(default_factory=list)
+    run_cwd: RunCwd = "run"
 
 
 class Port(BaseModel):

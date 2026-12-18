@@ -33,6 +33,7 @@ const examplesWorkspace: Workspace = {
   module_paths: [],
   provider_paths: [],
   catalog_paths: [],
+  run_cwd: "run",
 };
 
 beforeEach(() => {

@@ -13,6 +13,7 @@ DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 TOKEN_ENV = "PRAENORA_DASHBOARD_TOKEN"
 ALLOWED_ROOTS_ENV = "PRAENORA_DASHBOARD_ALLOWED_ROOTS"  # separated by os.pathsep
+PRELOAD_ENV = "PRAENORA_DASHBOARD_PRELOAD"
 GITHUB_TOKEN_ENV = "GITHUB_TOKEN"
 SETTINGS_ENV = "PRAENORA_DASHBOARD_SETTINGS"  # JSON Settings, from `serve --reload` to its worker
 
@@ -36,6 +37,8 @@ class Settings(BaseModel):
     registered under these."""
     max_live_runs: int = 4
     allowed_hosts: list[str] = Field(default_factory=list)  # Host names beyond loopback
+    preload: Path | None = None
+    """A TOML file of runtimes and workspaces to register at start, when absent."""
 
     @classmethod
     def from_env(cls, allowed_roots: Iterable[Path] = (), **overrides: object) -> Settings:
@@ -44,6 +47,7 @@ class Settings(BaseModel):
         values: dict[str, object] = {
             "token": os.environ.get(TOKEN_ENV) or None,
             "github_token": os.environ.get(GITHUB_TOKEN_ENV) or None,
+            "preload": os.environ.get(PRELOAD_ENV) or None,
             "allowed_roots": [*(Path(root) for root in env_roots if root), *allowed_roots],
         }
         values.update({k: v for k, v in overrides.items() if v is not None})

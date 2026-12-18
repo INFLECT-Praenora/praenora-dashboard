@@ -48,6 +48,7 @@ src/praenora_dashboard/
   db.py                          sqlite database and migrations
   paths.py                       path confinement
   layouts.py                     saved GUI layouts
+  preload.py                     runtimes and workspaces registered at start (serve --preload)
   api/                           REST routers and the run WebSocket
   runtimes/                      probe, compat, registry, releases, CLI wrapper
   workspaces/                    workspace registry, config discovery, workflow graph
@@ -85,12 +86,35 @@ tests/                           pytest; fixtures/ holds captured runs; fakes/ a
   `allowed_roots`, paths under the data directory's `runtimes/` stay registrable for this.
 - **Workspaces** are directories of `kind: workflow-config` YAML files plus module, provider and
   catalog search paths. The workflow graph comes from `praenora graph --format json` and
-  `praenora catalog show`.
+  `praenora catalog show`. A workspace's `run_cwd` says where its runs start: `run` (the default)
+  in their run directory, `config` in their configuration file's directory (the confined
+  `config.parent`), for modules that resolve relative paths against the current directory, as
+  runtime v0.3.0 gives them no other base. Such modules write there too: into the workspace, shared
+  by the runs of that directory, concurrent ones included. `graph`, `catalog show` and `validate`
+  run in the server's working directory whatever the setting: they are given only absolute paths,
+  and they load no module.
+- **Preloading.** `serve --preload FILE` (or `PRAENORA_DASHBOARD_PRELOAD`; `Settings.preload`)
+  names a TOML file of `[[runtime]]` tables (the fields of `LocalRuntime`) and `[[workspace]]`
+  tables (those of `WorkspaceBody`), validated with those models, unknown fields refused
+  (`preload.py`). `create_app`'s lifespan registers them after `Services.build`, before the server
+  takes requests, with the API's checks (`Services.check_registrable`, `Services.check_workspace`)
+  and registries; every entry is checked before any is registered. A relative `path` or `root`
+  resolves against the file's directory; search paths stay relative to the root. An entry is
+  present when a runtime, or a workspace, has its resolved root: present entries are left as they
+  are (changes made in the client survive a restart), nothing missing from the file is removed,
+  and a preloaded entry someone deleted comes back at the next start. Local runtimes only. `serve`
+  exits 2 on a file it can't read or validate (`read_preload`, before uvicorn starts); an entry
+  that can't be registered (outside the allowed roots, no `bin/praenora`, a root that isn't a
+  directory) fails the lifespan, and uvicorn exits 3. A runtime whose probe fails is registered
+  with status `error`, as through the API. Each entry logs one line: registered or already present.
 - **Runs** are launched as `praenora run` subprocesses with debug JSON logs, a status file, the
   message trace and (when supported) the timing profile, each run in its own directory under
-  `<data>/runs/<id>/` (`out/` is the runtime's output directory). Tailers turn the growing files
-  into normalized events (`runs/events.py`), applied to a tick-indexed `RunTimeline` and
-  streamed over `WS /api/runs/{id}/stream`. Replay loads the same files into the same timeline.
+  `<data>/runs/<id>/` (`out/` is the runtime's output directory), and started there or in their
+  configuration's directory (their workspace's `run_cwd`; `RunRecord.cwd` records it). Every path
+  on their command line is absolute (`build_run_argv`), whatever the `--data-dir`. Tailers turn
+  the growing files into normalized events (`runs/events.py`), applied to a tick-indexed
+  `RunTimeline` and streamed over `WS /api/runs/{id}/stream`. Replay loads the same files into the
+  same timeline.
 - **Attached runs** are followed on a runtime's control-API server (`runs/driver_attach.py`): it
   polls `GET /v0/runs` and each unfinished run's status every 0.5 s, so their ticks are samples.
   Tokens stay in memory. A server that stops answering (as `run --listen` does when its run ends)
@@ -132,6 +156,23 @@ against their hashes) into `python:3.12-slim-trixie`. The base images are pinned
   a volume; the health check asks `/api/health` on port 8765.
 - **Runtimes are not in the image**: they are installed from the Runtimes panel into `/data`
   (with their examples), as on any Linux host.
+- **Derived images** that build a runtime and workflows in keep the entry point (and so take
+  `docker run` arguments) and preload them ([How it works](#how-it-works)): `COPY` a preload file,
+  set `PRAENORA_DASHBOARD_PRELOAD` to it, and set `PRAENORA_DASHBOARD_ALLOWED_ROOTS` to cover its
+  paths, since the base image allows only `/workspaces` (the variable adds to `--allow-root`):
+
+  ```dockerfile
+  FROM ghcr.io/inflect-praenora/praenora-dashboard:<version>
+  COPY stage /opt/praenora-prototype/stage
+  COPY workflow /opt/praenora-prototype/workflow
+  COPY preload.toml /etc/praenora-dashboard/preload.toml
+  ENV PRAENORA_DASHBOARD_PRELOAD=/etc/praenora-dashboard/preload.toml \
+      PRAENORA_DASHBOARD_ALLOWED_ROOTS=/opt/praenora-prototype
+  ```
+
+  On a kept `/data` volume the entries are found by root and left as they are. A workspace whose
+  runs start in their configuration's directory, and whose modules write there, must be writable
+  by uid 1000 (`COPY --chown=praenora`).
 - `make try-image` (`scripts/try_image.py`) tries an image as the **Container image** check does:
   token refusal, version, client, compat table, unprivileged user, a runtime release installed
   with its examples, the example workflow run to completion, and the health check. It needs

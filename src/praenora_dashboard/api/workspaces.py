@@ -7,39 +7,22 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from praenora_dashboard.api.deps import get_services
 from praenora_dashboard.paths import confine
 from praenora_dashboard.runtimes.cli import RuntimeCli
 from praenora_dashboard.services import Services
 from praenora_dashboard.workspaces.graph import build_graph, workspace_search_args
-from praenora_dashboard.workspaces.models import WorkflowGraph, Workspace
+from praenora_dashboard.workspaces.models import WorkflowGraph, Workspace, WorkspaceBody
 from praenora_dashboard.workspaces.registry import discover_configs
 
 router = APIRouter()
 
 
-class WorkspaceBody(BaseModel):
-    name: str
-    root: str
-    module_paths: list[str] = Field(default_factory=list)
-    provider_paths: list[str] = Field(default_factory=list)
-    catalog_paths: list[str] = Field(default_factory=list)
-
-
 class ValidateBody(BaseModel):
     config: str
     runtime_id: str
-
-
-def _workspace(s: Services, body: WorkspaceBody, id: str = "") -> Workspace:
-    root = s.check_registrable(Path(body.root))
-    if not root.is_dir():
-        raise FileNotFoundError(f"{root} is not a directory")
-    for path in (*body.module_paths, *body.provider_paths, *body.catalog_paths):
-        s.check_registrable(root / Path(path).expanduser())  # as Workspace.resolved resolves it
-    return Workspace(id=id, **{**body.model_dump(), "root": str(root)})
 
 
 @router.get("/workspaces")
@@ -49,14 +32,14 @@ def list_workspaces(s: Services = Depends(get_services)) -> list[Workspace]:
 
 @router.post("/workspaces", status_code=201)
 def create_workspace(body: WorkspaceBody, s: Services = Depends(get_services)) -> Workspace:
-    return s.workspaces.create(_workspace(s, body))
+    return s.workspaces.create(s.check_workspace(body))
 
 
 @router.put("/workspaces/{ws_id}")
 def update_workspace(
     ws_id: str, body: WorkspaceBody, s: Services = Depends(get_services)
 ) -> Workspace:
-    return s.workspaces.update(_workspace(s, body, ws_id))
+    return s.workspaces.update(s.check_workspace(body, ws_id))
 
 
 @router.delete("/workspaces/{ws_id}", status_code=204)

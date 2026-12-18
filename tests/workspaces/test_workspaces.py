@@ -44,6 +44,14 @@ def test_workspace_registry_crud(tmp_path: Path) -> None:
     assert reg.delete(ws.id) and reg.list() == []
 
 
+def test_workspaces_stored_before_run_cwd_start_runs_in_the_run_directory(tmp_path: Path) -> None:
+    db = Database(tmp_path / "db.sqlite")
+    db.migrate()
+    old = {"id": "old", "name": "Old", "root": str(WS), "module_paths": [], "provider_paths": []}
+    db.put("workspaces", "old", {**old, "catalog_paths": []})
+    assert WorkspaceRegistry(db).require("old").run_cwd == "run"
+
+
 def fixture_docs(name: str) -> tuple[dict, dict, dict[str, dict]]:
     root = FIXTURES / name
     raw = json.loads((root / "graph.json").read_text())

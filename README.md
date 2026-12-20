@@ -36,9 +36,11 @@ on a runtime's own control-API server (`praenora serve`, `praenora run --listen`
 too: *Runs → Attach to a runtime server*.
 
 Runs start in their own directory under the data directory, where the dashboard keeps their logs,
-status and output. Some modules resolve relative paths against the current directory (runtime
-v0.3.0 gives them no other base), and work only when `praenora run` starts in the workflow's
-directory. For them, set the workspace's *Start runs in* to *the configuration's directory*
+status and output. From runtime v0.4.0 a module resolves relative paths against its
+configuration's directory and writes its files in its step's work directory (`out/work/<step>` of
+the run directory). Modules written for earlier runtimes, which give them no such base, resolve
+relative paths against the current directory, and work only when `praenora run` starts in the
+workflow's directory. For them, set the workspace's *Start runs in* to *the configuration's directory*
 (*New…* or *Edit…* in the Launch panel; `"run_cwd": "config"` through the API): its runs then
 start in their configuration file's directory, while their own files still go to the run
 directory. What such modules write there (a `sessions/` folder, say) stays in the workspace, shared

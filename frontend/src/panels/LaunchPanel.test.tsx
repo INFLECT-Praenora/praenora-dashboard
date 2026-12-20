@@ -39,6 +39,7 @@ describe("LaunchPanel", () => {
     fireEvent.change(screen.getByRole("textbox", { name: /^Root directory/ }), { target: { value: "/work/workflow" } });
     fireEvent.change(startIn(), { target: { value: "config" } });
     expect(screen.getByText(/must be able to write/)).toBeTruthy();
+    expect(screen.getByText(/before v0\.4\.0/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Add workspace" }));
     await waitFor(() =>
       expect(create).toHaveBeenCalledWith({

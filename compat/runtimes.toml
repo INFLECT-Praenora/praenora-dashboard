@@ -33,6 +33,14 @@ notes = """Adds praenora.-prefixed log attributes, status timings, the timing pr
 API (praenora serve, run --listen). Each archive has an examples archive beside it."""
 
 [[runtime]]
+version = "0.4.0"
+status = "supported"
+fixtures = ["v0.4.0-estimate-predict"]
+notes = """Formats and telemetry as 0.3.0. Modules get a base for relative paths (the configuration's \
+directory) and a work directory per step (<output dir>/work/<step>); model-files inputs. The \
+macos-arm64 archive needs macOS 15."""
+
+[[runtime]]
 version = "0.2.0+develop"
 status = "supported"
 fixtures = ["develop-estimate-predict"]

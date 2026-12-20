@@ -10,7 +10,8 @@ const RUN_CWD_NOTE: Record<RunCwd, string> = {
   run: "Runs start in their own run directory, where the dashboard keeps their files.",
   config:
     "Runs start in the configuration's directory, as praenora run started there from the command line " +
-    "does, for modules that resolve relative paths against the current directory. The server must be " +
+    "does, for modules that resolve relative paths against the current directory (runtimes before v0.4.0 " +
+    "give modules no other base; from v0.4.0 the configuration's directory is their base). The server must be " +
     "able to write there: what runs write there stays in the workspace, shared by the runs of its " +
     "configurations in that directory, even those running at once.",
 };

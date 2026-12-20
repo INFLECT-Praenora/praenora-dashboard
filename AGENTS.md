@@ -140,6 +140,14 @@ tests/                           pytest; fixtures/ holds captured runs; fakes/ a
   when it lies under it. A relative path without a root opens from the server's working
   directory, as registering it would resolve it; with `allowed_roots`, links leading out of them
   are not listed.
+- **Workflow positions.** The Workflow panel keeps the boxes moved off their automatic (ELK)
+  position in its dockview parameters, by workflow (`name@version`; `panels/nodeMoves.ts`), for at
+  most `MAX_WORKFLOWS` (100) workflows, the least recently saved dropped first, so the last layout
+  (`localStorage`, per origin), named layouts and layout files carry them. They are written when a
+  drag ends, not on every pointer move, since each parameter write saves the last layout
+  (`onDidLayoutChange`). Each Workflow panel has its own; Layout ▸ Reset or loading a layout
+  replaces them with that layout's. Parameters may come from any layout or file: `movesOf` reads
+  only well-formed positions.
 - **The client** keeps a cursor over (tick, step) positions: live-follow, paused, or playing.
   Pause/step/scrub are client-side; the runtime itself cannot pause a live run.
 

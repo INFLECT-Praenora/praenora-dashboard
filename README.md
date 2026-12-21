@@ -52,11 +52,17 @@ The panels (drag their tabs to rearrange; *Layout* saves, loads, exports and res
 | Panel | Shows |
 |---|---|
 | Runs, Launch, Runtimes | run history, import and attach; launching with overrides; runtime builds and releases |
-| Workflow | the graph with ports and delays; the executing step live, the cursor's step in replay |
+| Workflow | the graph with ports and delays; the executing step live, the cursor's step in replay; boxes can be dragged, *reset positions* returns them to the automatic layout |
 | Data | the messages into and out of the selected step or edge at the cursor's tick (JSON, table, series) |
 | Steps | per-step state, call counts, failures and durations |
 | Tick timing, Step timing, Timeline | tick durations by step, per-step durations and distributions, time by part (runtime v0.3.0 and later), a Gantt of the ticks at the cursor (from logs, or the timing profile) |
 | Logs | the run's log records, filtered by level, tick and text |
+
+The positions of dragged boxes are kept for each workflow (its name and version) by the Workflow
+panel, in its layout: the browser remembers the last layout of each address (a dashboard reached
+at another host or port starts from the default one), and named layouts and layout files carry
+them. *Layout ▸ Reset* clears them; loading a layout restores its positions; a newly opened (or
+reopened) Workflow panel starts with none.
 
 Replay: space plays and pauses, ← and → step (shift for 10), the slider scrubs. A live run can be
 paused and stepped back through while it keeps running; *live* returns to following it.

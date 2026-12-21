@@ -17,11 +17,13 @@ import type { GraphNode, StepStatus, Summary, WorkflowGraph } from "../api/types
 import { fmtNs, INK, STATE_COLOR, stepColor } from "../components/theme";
 import { useFocus, useStore } from "../state/store";
 import { layoutGraph, NODE_WIDTH, nodeHeight, portY } from "./graphLayout";
-import { applyMoves, type Positions } from "./nodeMoves";
+import { applyMoves, keepMoved, movesOf, settled, withMoves, workflowKey, type Positions } from "./nodeMoves";
 import { usePanelParams } from "./params";
 
 interface Params {
   showTypes: boolean;
+  /** Moved positions by workflow (`WorkflowMoves`); layouts and files may carry anything here. */
+  positions: unknown;
 }
 
 interface NodeData extends Record<string, unknown> {
@@ -75,7 +77,6 @@ function WorkflowNode({ data }: NodeProps<Node<NodeData>>) {
 }
 
 const nodeTypes = { workflow: WorkflowNode };
-const NO_MOVES: Positions = {};
 
 function durationsAt(summary: Summary | null, tick: number | null): Map<string, number> {
   const t = summary?.ticks.find((x) => x.tick === tick);
@@ -83,7 +84,7 @@ function durationsAt(summary: Summary | null, tick: number | null): Map<string, 
 }
 
 export function GraphPanel(props: IDockviewPanelProps<Params>) {
-  const [params, update] = usePanelParams(props, { showTypes: false });
+  const [params, update] = usePanelParams<Params>(props, { showTypes: false, positions: {} });
   const graph = useStore((s) => s.graph);
   const summary = useStore((s) => s.summary);
   const selection = useStore((s) => s.selection);
@@ -91,22 +92,39 @@ export function GraphPanel(props: IDockviewPanelProps<Params>) {
   const live = useStore((s) => s.live);
   const focus = useFocus();
   const [layout, setLayout] = useState<{ graph: WorkflowGraph; positions: Positions } | null>(null);
-  const [moves, setMoves] = useState<{ graph: WorkflowGraph; positions: Positions } | null>(null);
-  const positions = useMemo(() => {
-    if (!layout || layout.graph !== graph) return null;
-    return moves && moves.graph === graph ? { ...layout.positions, ...moves.positions } : layout.positions;
-  }, [layout, moves, graph]);
+  // A drag in progress, written to the panel's parameters when it ends (each write saves the
+  // layout). Tied to the graph object, so it never shows on another graph; a drop that comes after
+  // the graph changed still reaches the handler of its own graph, and is saved for its workflow.
+  const [drag, setDrag] = useState<{ graph: WorkflowGraph; positions: Positions } | null>(null);
+  // Counts resets: remounting React Flow fits the view to the reset boxes.
+  const [resets, setResets] = useState(0);
+  const key = graph ? workflowKey(graph) : null;
+  const auto = layout && layout.graph === graph ? layout.positions : null;
+  const moved = useMemo(
+    () => (drag && drag.graph === graph ? drag.positions : key ? movesOf(params.positions, key) : {}),
+    [drag, graph, key, params.positions],
+  );
+  const positions = useMemo(() => (auto ? { ...auto, ...moved } : null), [auto, moved]);
+  const kept = useMemo(() => (auto ? keepMoved(moved, auto) : {}), [auto, moved]);
   const onNodesChange = useCallback(
     (changes: NodeChangeset<Node<NodeData>>) => {
-      if (!graph) return;
-      setMoves((m) => {
-        const prev = m && m.graph === graph ? m.positions : NO_MOVES;
-        const next = applyMoves(prev, changes);
-        return next === prev ? m : { graph, positions: next };
-      });
+      if (!graph || !key || !auto) return;
+      const next = applyMoves(moved, changes);
+      if (settled(changes)) {
+        setDrag(null);
+        update((p) => ({ positions: withMoves(p.positions, key, keepMoved(next, auto)) }));
+      } else if (next !== moved) {
+        setDrag({ graph, positions: next });
+      }
     },
-    [graph],
+    [graph, key, auto, moved, update],
   );
+  const reset = () => {
+    if (!key) return;
+    setDrag(null);
+    update((p) => ({ positions: withMoves(p.positions, key, {}) }));
+    setResets((n) => n + 1);
+  };
 
   useEffect(() => {
     if (!graph) return;
@@ -184,12 +202,17 @@ export function GraphPanel(props: IDockviewPanelProps<Params>) {
         <label className="check">
           <input type="checkbox" checked={params.showTypes} onChange={(e) => update({ showTypes: e.target.checked })} /> message types
         </label>
+        {Object.keys(kept).length > 0 && (
+          <button className="small" title="Return the boxes to the automatic layout" onClick={reset}>
+            reset positions
+          </button>
+        )}
       </div>
       {!positions ? (
         <div className="muted pad">laying out…</div>
       ) : (
       <ReactFlow
-        key={`${graph.workflow.name}@${graph.workflow.version}`}
+        key={`${key}#${resets}`}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}

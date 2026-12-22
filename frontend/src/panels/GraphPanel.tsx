@@ -93,19 +93,19 @@ export function GraphPanel(props: IDockviewPanelProps<Params>) {
   const focus = useFocus();
   const [layout, setLayout] = useState<{ graph: WorkflowGraph; positions: Positions } | null>(null);
   // A drag in progress, written to the panel's parameters when it ends (each write saves the
-  // layout). Tied to the graph object, so it never shows on another graph; a drop that comes after
-  // the graph changed still reaches the handler of its own graph, and is saved for its workflow.
+  // layout). Tied to the graph object, so it never shows on another graph: a drag still in progress
+  // when the graph changes is lost, since its React Flow is unmounted before the drop.
   const [drag, setDrag] = useState<{ graph: WorkflowGraph; positions: Positions } | null>(null);
   // Counts resets: remounting React Flow fits the view to the reset boxes.
   const [resets, setResets] = useState(0);
   const key = graph ? workflowKey(graph) : null;
   const auto = layout && layout.graph === graph ? layout.positions : null;
-  const moved = useMemo(
-    () => (drag && drag.graph === graph ? drag.positions : key ? movesOf(params.positions, key) : {}),
-    [drag, graph, key, params.positions],
-  );
+  const saved = useMemo(() => (key ? movesOf(params.positions, key) : {}), [key, params.positions]);
+  const moved = drag && drag.graph === graph ? drag.positions : saved;
   const positions = useMemo(() => (auto ? { ...auto, ...moved } : null), [auto, moved]);
-  const kept = useMemo(() => (auto ? keepMoved(moved, auto) : {}), [auto, moved]);
+  // Only saved moves offer the reset: a button that came mid-drag could wrap the toolbar and shift
+  // the boxes under the pointer.
+  const resettable = useMemo(() => auto !== null && Object.keys(keepMoved(saved, auto)).length > 0, [auto, saved]);
   const onNodesChange = useCallback(
     (changes: NodeChangeset<Node<NodeData>>) => {
       if (!graph || !key || !auto) return;
@@ -202,7 +202,7 @@ export function GraphPanel(props: IDockviewPanelProps<Params>) {
         <label className="check">
           <input type="checkbox" checked={params.showTypes} onChange={(e) => update({ showTypes: e.target.checked })} /> message types
         </label>
-        {Object.keys(kept).length > 0 && (
+        {resettable && (
           <button className="small" title="Return the boxes to the automatic layout" onClick={reset}>
             reset positions
           </button>
@@ -221,6 +221,12 @@ export function GraphPanel(props: IDockviewPanelProps<Params>) {
         minZoom={0.2}
         nodesConnectable={false}
         nodesDraggable
+        // React Flow's own selection is not used (a click selects in the store), so its keyboard
+        // control and selection box would do nothing: neither offer them nor announce them.
+        disableKeyboardA11y
+        nodesFocusable={false}
+        edgesFocusable={false}
+        selectionKeyCode={null}
         onNodesChange={onNodesChange}
         onNodeClick={(_, n) => select({ kind: graph.schedule.includes(n.id) ? "step" : "node", id: n.id })}
         onEdgeClick={(_, e) => select({ kind: "edge", id: e.id })}

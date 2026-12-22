@@ -1,7 +1,16 @@
 import type { NodeChange } from "@xyflow/react";
 import { describe, expect, it } from "vitest";
 import type { WorkflowGraph } from "../api/types";
-import { keepMoved, MAX_WORKFLOWS, movesOf, settled, withMoves, workflowKey, type WorkflowMoves } from "./nodeMoves";
+import {
+  keepMoved,
+  MAX_WORKFLOWS,
+  movesOf,
+  settled,
+  withMoves,
+  workflowKey,
+  type Positions,
+  type WorkflowMoves,
+} from "./nodeMoves";
 
 const at = (x: number, y: number) => ({ x, y });
 
@@ -34,6 +43,10 @@ describe("nodeMoves", () => {
   it("keeps only the nodes of the layout moved off their automatic position", () => {
     const moved = { a: at(0, 0), b: at(5, 5), gone: at(1, 1) };
     expect(keepMoved(moved, { a: at(0, 0), b: at(0, 0) })).toEqual({ b: at(5, 5) });
+  });
+
+  it("drops a node the layout lacks even when objects inherit its name", () => {
+    expect(keepMoved({ constructor: at(1, 1) } as unknown as Positions, { a: at(0, 0) })).toEqual({});
   });
 
   it("saves a workflow's moves among the others, most recent last", () => {

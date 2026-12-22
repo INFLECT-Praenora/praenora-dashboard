@@ -51,8 +51,9 @@ export function movesOf(saved: unknown, key: string): Positions {
 export function keepMoved(moved: Positions, layout: Positions): Positions {
   const kept: Positions = {};
   for (const [id, p] of Object.entries(moved)) {
+    if (!Object.hasOwn(layout, id)) continue;
     const auto = layout[id];
-    if (auto && (auto.x !== p.x || auto.y !== p.y)) kept[id] = p;
+    if (auto.x !== p.x || auto.y !== p.y) kept[id] = p;
   }
   return kept;
 }

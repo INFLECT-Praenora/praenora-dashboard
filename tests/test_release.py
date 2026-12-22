@@ -66,6 +66,14 @@ def test_the_wheel_carries_the_compat_table() -> None:
     assert wheel.get("force-include", {}).get("compat/runtimes.toml") == packaged
 
 
+def test_compat_notes_show_whole_in_the_release_notes() -> None:
+    # The Build workflow copies them into Markdown, where GitHub drops <placeholders> as unknown
+    # HTML tags unless they are in a code span.
+    table = tomllib.loads((ROOT / "compat" / "runtimes.toml").read_text())
+    notes = {r["version"]: re.sub(r"`[^`]*`", "", r.get("notes", "")) for r in table["runtime"]}
+    assert [version for version, text in notes.items() if "<" in text] == []
+
+
 def test_build_workflow_exists() -> None:
     assert (WORKFLOWS / "build.yml").is_file()
 

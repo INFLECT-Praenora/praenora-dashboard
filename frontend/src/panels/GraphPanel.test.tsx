@@ -9,6 +9,8 @@ import { GraphPanel } from "./GraphPanel";
 interface FlowProps {
   nodes: { id: string; position: { x: number; y: number } }[];
   onNodesChange?: (changes: NodeChange[]) => void;
+  edgesFocusable?: boolean;
+  selectionKeyCode?: string | null;
 }
 
 const flow = vi.hoisted(() => ({ props: null as FlowProps | null, mounts: 0 }));
@@ -224,6 +226,22 @@ describe("GraphPanel", () => {
     expect(flow.mounts).toBe(mounts + 1); // a new React Flow fits the view to the boxes
     expect(saved(props)).toEqual({ showTypes: false, positions: elsewhere });
     expect(screen.queryByRole("button", { name: "reset positions" })).toBeNull();
+  });
+
+  it("offers neither keyboard focus of the edges nor a selection box, which would do nothing", async () => {
+    await shown(panelProps());
+    expect(flow.props?.edgesFocusable).toBe(false);
+    expect(flow.props?.selectionKeyCode).toBeNull();
+  });
+
+  it("offers the reset only once a drag is dropped, so the toolbar never changes under the pointer", async () => {
+    await shown(panelProps());
+
+    change(move("estimate", at(40, 25), true));
+    expect(screen.queryByRole("button", { name: "reset positions" })).toBeNull();
+
+    change(move("estimate", at(40, 25), false));
+    expect(screen.getByRole("button", { name: "reset positions" })).toBeTruthy();
   });
 
   it.each([

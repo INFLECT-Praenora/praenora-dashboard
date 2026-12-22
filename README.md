@@ -36,16 +36,16 @@ on a runtime's own control-API server (`praenora serve`, `praenora run --listen`
 too: *Runs → Attach to a runtime server*.
 
 Runs start in their own directory under the data directory, where the dashboard keeps their logs,
-status and output. From runtime v0.4.0 a module resolves relative paths against its
-configuration's directory and writes its files in its step's work directory (`out/work/<step>` of
-the run directory). Modules written for earlier runtimes, which give them no such base, resolve
-relative paths against the current directory, and work only when `praenora run` starts in the
-workflow's directory. For them, set the workspace's *Start runs in* to *the configuration's directory*
-(*New…* or *Edit…* in the Launch panel; `"run_cwd": "config"` through the API): its runs then
-start in their configuration file's directory, while their own files still go to the run
-directory. What such modules write there (a `sessions/` folder, say) stays in the workspace, shared
-by the runs of that directory, even those running at once, and the server must be able to write
-there: in a read-only directory, those modules fail.
+status and output. From v0.4.0 the runtime tells each module its configuration's directory, to
+resolve relative paths against, and its step's work directory, to write files in (`out/work/<step>`
+of the run directory). Modules that take relative paths but don't use these directories, as those
+written for earlier runtimes, resolve them against the current directory on any runtime, and work
+only when `praenora run` starts in the workflow's directory. For them, set the workspace's
+*Start runs in* to *the configuration's directory* (*New…* or *Edit…* in the Launch panel;
+`"run_cwd": "config"` through the API): its runs then start in their configuration file's directory,
+while their own files still go to the run directory. What such modules write there (a `sessions/`
+folder, say) stays in the workspace, shared by the runs of that directory, even those running at
+once, and the server must be able to write there: in a read-only directory, those modules fail.
 
 The panels (drag their tabs to rearrange; *Layout* saves, loads, exports and resets arrangements):
 
@@ -92,7 +92,7 @@ run_cwd = "config"                      # optional, as provider_paths
 ```
 
 A relative `path` or `root` is relative to the file's directory; search paths are relative to the
-workspace's root, as in the Workspaces panel. Entries already registered are left as they are, so
+workspace's root, as in the Launch panel. Entries already registered are left as they are, so
 changes made in the dashboard survive a restart, and nothing is removed; an entry deleted in the
 dashboard comes back at the next start. The server does not start when the file is invalid or an
 entry can't be registered: outside the allowed roots, without `bin/praenora`, or a root that is not

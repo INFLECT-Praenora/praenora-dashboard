@@ -36,25 +36,33 @@ on a runtime's own control-API server (`praenora serve`, `praenora run --listen`
 too: *Runs → Attach to a runtime server*.
 
 Runs start in their own directory under the data directory, where the dashboard keeps their logs,
-status and output. Some modules resolve relative paths against the current directory (runtime
-v0.3.0 gives them no other base), and work only when `praenora run` starts in the workflow's
-directory. For them, set the workspace's *Start runs in* to *the configuration's directory*
-(*New…* or *Edit…* in the Launch panel; `"run_cwd": "config"` through the API): its runs then
-start in their configuration file's directory, while their own files still go to the run
-directory. What such modules write there (a `sessions/` folder, say) stays in the workspace, shared
-by the runs of that directory, even those running at once, and the server must be able to write
-there: in a read-only directory, those modules fail.
+status and output. From v0.4.0 the runtime tells each module its configuration's directory, to
+resolve relative paths against, and its step's work directory, to write files in (`out/work/<step>`
+of the run directory). Modules that take relative paths but don't use these directories, as those
+written for earlier runtimes, resolve them against the current directory on any runtime, and work
+only when `praenora run` starts in the workflow's directory. For them, set the workspace's
+*Start runs in* to *the configuration's directory* (*New…* or *Edit…* in the Launch panel;
+`"run_cwd": "config"` through the API): its runs then start in their configuration file's directory,
+while their own files still go to the run directory. What such modules write there (a `sessions/`
+folder, say) stays in the workspace, shared by the runs of that directory, even those running at
+once, and the server must be able to write there: in a read-only directory, those modules fail.
 
 The panels (drag their tabs to rearrange; *Layout* saves, loads, exports and resets arrangements):
 
 | Panel | Shows |
 |---|---|
 | Runs, Launch, Runtimes | run history, import and attach; launching with overrides; runtime builds and releases |
-| Workflow | the graph with ports and delays; the executing step live, the cursor's step in replay |
+| Workflow | the graph with ports and delays; the executing step live, the cursor's step in replay; boxes can be dragged, *reset positions* returns them to the automatic layout |
 | Data | the messages into and out of the selected step or edge at the cursor's tick (JSON, table, series) |
 | Steps | per-step state, call counts, failures and durations |
 | Tick timing, Step timing, Timeline | tick durations by step, per-step durations and distributions, time by part (runtime v0.3.0 and later), a Gantt of the ticks at the cursor (from logs, or the timing profile) |
 | Logs | the run's log records, filtered by level, tick and text |
+
+The positions of dragged boxes are kept for each workflow (its name and version) by the Workflow
+panel, in its layout: the browser remembers the last layout of each address (a dashboard reached
+at another host or port starts from the default one), and named layouts and layout files carry
+them. *Layout ▸ Reset* clears them; loading a layout restores its positions; a newly opened (or
+reopened) Workflow panel starts with none.
 
 Replay: space plays and pauses, ← and → step (shift for 10), the slider scrubs. A live run can be
 paused and stepped back through while it keeps running; *live* returns to following it.
@@ -84,7 +92,7 @@ run_cwd = "config"                      # optional, as provider_paths
 ```
 
 A relative `path` or `root` is relative to the file's directory; search paths are relative to the
-workspace's root, as in the Workspaces panel. Entries already registered are left as they are, so
+workspace's root, as in the Launch panel. Entries already registered are left as they are, so
 changes made in the dashboard survive a restart, and nothing is removed; an entry deleted in the
 dashboard comes back at the next start. The server does not start when the file is invalid or an
 entry can't be registered: outside the allowed roots, without `bin/praenora`, or a root that is not

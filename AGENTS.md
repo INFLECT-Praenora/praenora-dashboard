@@ -89,8 +89,10 @@ tests/                           pytest; fixtures/ holds captured runs; fakes/ a
   `praenora catalog show`. A workspace's `run_cwd` says where its runs start: `run` (the default)
   in their run directory, `config` in their configuration file's directory (the confined
   `config.parent`), for modules that resolve relative paths against the current directory, as
-  runtime v0.3.0 gives them no other base. Such modules write there too: into the workspace, shared
-  by the runs of that directory, concurrent ones included. `graph`, `catalog show` and `validate`
+  runtimes before v0.4.0 give them no other base (from v0.4.0 the create document's `directories`
+  give a module the configuration's directory as its base and `out/work/<step>` to write in). Such
+  modules write there too: into the workspace, shared by the runs of that directory, concurrent
+  ones included. `graph`, `catalog show` and `validate`
   run in the server's working directory whatever the setting: they are given only absolute paths,
   and they load no module.
 - **Preloading.** `serve --preload FILE` (or `PRAENORA_DASHBOARD_PRELOAD`; `Settings.preload`)
@@ -109,8 +111,9 @@ tests/                           pytest; fixtures/ holds captured runs; fakes/ a
   with status `error`, as through the API. Each entry logs one line: registered or already present.
 - **Runs** are launched as `praenora run` subprocesses with debug JSON logs, a status file, the
   message trace and (when supported) the timing profile, each run in its own directory under
-  `<data>/runs/<id>/` (`out/` is the runtime's output directory), and started there or in their
-  configuration's directory (their workspace's `run_cwd`; `RunRecord.cwd` records it). Every path
+  `<data>/runs/<id>/` (`out/` is the runtime's output directory; from v0.4.0 it holds the steps'
+  work directories in `out/work/`), and started there or in their configuration's directory
+  (their workspace's `run_cwd`; `RunRecord.cwd` records it). Every path
   on their command line is absolute (`build_run_argv`), whatever the `--data-dir`. Tailers turn
   the growing files into normalized events (`runs/events.py`), applied to a tick-indexed
   `RunTimeline` and streamed over `WS /api/runs/{id}/stream`. Replay loads the same files into the
@@ -137,6 +140,14 @@ tests/                           pytest; fixtures/ holds captured runs; fakes/ a
   when it lies under it. A relative path without a root opens from the server's working
   directory, as registering it would resolve it; with `allowed_roots`, links leading out of them
   are not listed.
+- **Workflow positions.** The Workflow panel keeps the boxes moved off their automatic (ELK)
+  position in its dockview parameters, by workflow (`name@version`; `panels/nodeMoves.ts`), for at
+  most `MAX_WORKFLOWS` (100) workflows, the least recently saved dropped first, so the last layout
+  (`localStorage`, per origin), named layouts and layout files carry them. They are written when a
+  drag ends, not on every pointer move, since each parameter write saves the last layout
+  (`onDidLayoutChange`). Each Workflow panel has its own; Layout ▸ Reset or loading a layout
+  replaces them with that layout's. Parameters may come from any layout or file: `movesOf` reads
+  only well-formed positions.
 - **The client** keeps a cursor over (tick, step) positions: live-follow, paused, or playing.
   Pause/step/scrub are client-side; the runtime itself cannot pause a live run.
 

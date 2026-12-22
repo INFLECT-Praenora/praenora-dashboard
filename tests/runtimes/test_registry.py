@@ -38,6 +38,14 @@ async def test_probe_v030(fake_runtime) -> None:
     assert Compat.load(COMPAT_FILE).support_level(info) == "supported"
 
 
+async def test_probe_v040(fake_runtime) -> None:
+    info = await probe_runtime(fake_runtime("v0.4.0-estimate-predict"))
+    assert info.version == "0.4.0"
+    caps = info.capabilities
+    assert (caps.trace_timings, caps.control_api, caps.serve) == (True, True, True)
+    assert Compat.load(COMPAT_FILE).support_level(info) == "supported"
+
+
 async def test_compat_levels(fake_runtime) -> None:
     compat = Compat.load(COMPAT_FILE)
     info = await probe_runtime(fake_runtime("develop-estimate-predict"))

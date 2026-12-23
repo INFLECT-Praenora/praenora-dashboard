@@ -48,6 +48,7 @@ src/praenora_dashboard/
   db.py                          sqlite database and migrations
   paths.py                       path confinement
   layouts.py                     saved GUI layouts
+  views.py                       saved views of the Plot panel
   preload.py                     runtimes and workspaces registered at start (serve --preload)
   api/                           REST routers and the run WebSocket
   runtimes/                      probe, compat, registry, releases, CLI wrapper
@@ -60,7 +61,7 @@ frontend/src/
   state/                         zustand store: runs, timeline, cursor, selection
   layout/                        dockview workspace and layout persistence
   panels/                        one file per panel; registry.ts lists them
-    plot/                        the Plot panel's gallery and editor
+    plot/                        the Plot panel's gallery, settings, editor and undo
   viz/                           plots of messages: tables, statistics, views, compilation (see Plots)
     types/                       the message types the dashboard describes, a file each
   components/, inspect/, hooks/  charts, JSON tree, tables, data renderers, hooks
@@ -180,6 +181,8 @@ the messages' types; nothing in it knows a workflow. In order:
   layers.
 - **Views** (`viz/views.ts`) are the gallery's ready-made plots: data, offered for each table that
   holds what the view needs. To add one, append it to `VIEWS`.
+- **Streams of a plot** (`streamsOf` in `viz/layers.ts`): a source takes the run's stream of its name,
+  unless that has another known type, or else the only stream of its type that no other source has.
 - **Rows** (`viz/rows.ts`): each layer's table, filtered, becomes rows to draw, after its statistic,
   if any. Bins are common to all layers (`viz/bins.ts`). Each palette color is given once in a
   plot, and a category keeps its color as others come and go (`viz/colors.ts`).
@@ -189,6 +192,44 @@ the messages' types; nothing in it knows a workflow. In order:
   Vega-Lite are in a chunk of their own, loaded with the first plot, and may fetch nothing. One
   drawing is made at a time, then the latest; panels are sized once their axes and legends are
   drawn.
+- **Settings** (`viz/settings.ts`, drawn by `plot/Quick.tsx`): the few choices that matter for a
+  plot follow from its document, its tables and the roles of their columns; none knows a view or a
+  type. Each gives the document after a change, and a choice taken back leaves the document as it
+  was: columns are written by role (`refOf`) where they have one, what is usual is not written, and
+  what the `original` chose stays on offer. A filter by role goes into all layers (each has the
+  column in some runs), one by name into those that have it. Where a choice adds ticks to a line,
+  `goesOn` and `linesOver` (`viz/views.ts`) decide whether they part it: a line has one value at
+  each X. To add a setting, return it from one of the functions that `settingsOf` calls (`shown`,
+  `look`, `arrangement`): `settings.test.ts` tries every setting of every view of the fixtures, each
+  of which must change the drawing. The full editor (*Advanced*: `plot/Editor.tsx`) has all that a
+  document says. Both take their words for layers, columns and choices from `viz/words.ts`.
+- **Undo and originals** (`plot/history.ts`): the panel's parameters hold the `plot`, the `original`
+  it was opened as (*Reset view*; built again from `plot.view` when it is missing), and in `left` at
+  most 10 changed plots (`MOST_LEFT`) from which the user went back to the gallery. The steps to
+  undo are in memory only. Every change of a document goes through `step` in `PlotPanel.tsx`.
+- **Keyboard** (`plot/Root.tsx`): the panel's element takes the focus when what had it in the panel
+  is removed, so that Ctrl+Z still reaches the panel. A button with nothing to do stays focusable
+  (`Action` in `plot/fields.tsx`: `aria-disabled`).
+- **Room.** The settings open with a plot when the panel is at least 720 px wide (beside it) or 640
+  px high (below it): `ROOM` in `PlotPanel.tsx`, with the container query in `styles.css`. In a
+  smaller panel of the grid *Adjust* maximizes its group in dockview (`plot/useEnlarge.ts`) until
+  the settings are closed in one of the group's panels, or *Smaller* is pressed, which each of its
+  Plot panels has meanwhile. Floating groups cannot be maximized: they show the settings where they
+  are, without the plot's notes when they are small. Layouts are saved and loaded without what is
+  maximized (`settled` in `layout/layouts.ts`): it would hide the other panels at the next start.
+- **Saved views** (`views.py`, `viz/savedViews.ts`) are documents with a name in the collection
+  `views` of the server's database, for all of its users: `GET` and `POST /api/views`, `PUT` and
+  `DELETE /api/views/{id}`. A `PUT` or `DELETE` with the `updated_at` that was read gets 409 when
+  the view was changed since. The server does not read the documents, and refuses only those that it
+  could not give back: larger than 1 MB, nested more than 50 deep, or with text that is no valid
+  Unicode (`api/views.py`); the client reads them with `readPlot`. A document's `saved` says which
+  view it came from, as of when. In another run (`viz/reuse.ts`) the source of the leading layer
+  stands for each stream of its type whose messages have its table and columns, and the other
+  sources go with it; a view that lacks something says what. A view is offered once each stream of a
+  type that it needs has a sample (`awaited`).
+- **Questions** (`viz/questions.ts`, drawn by `plot/Start.tsx`) make a plot from a table and one of
+  its numbers. To add one, push it in `questionsFor`: `questions.test.ts` draws every question of
+  every table of the fixtures.
 - **Limits.** A plot draws at most 50 000 rows over all its panels (`ROW_LIMIT`) in at most 100
   panels, and loads at most 32 MB for a layer (`LAYER_BYTES`). Beyond that (`viz/thin.ts`), whole
   lines and points are left out, evenly in each color, shape and panel; a line longer than the limit
@@ -208,6 +249,8 @@ Statistics (`viz/compare.ts`) are diagnostics to look at:
   observations, never extrapolated.
 - An ensemble's members are its candidates' draws, pooled over candidates unless the layer has
   `options.pool: false`.
+- Intervals are at 50 % and 90 %, or at the pairs of quantiles that the module gives, unless
+  `options.levels` names others. A level is given only when there are members enough for it.
 - Calibration (ranks, coverage) uses forecasts by default, each observation once (once for each
   candidate with `pool: false`), by its latest forecast. Ranks are pooled over the series of a
   variable. Coverage is given only for levels that the members can bound, up to

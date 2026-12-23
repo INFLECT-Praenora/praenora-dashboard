@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTicks, scopeLabel, selectTicks } from "./scope";
+import { parseTicks, selectTicks } from "./scope";
 
 const ticks = [0, 2, 4, 6, 8];
 
@@ -37,9 +37,5 @@ describe("tick scopes", () => {
   it("takes messages without a tick as given before all ticks", () => {
     expect(selectTicks([null, 0, 2], { kind: "upto" }, 1)).toEqual([0, 1]);
     expect(selectTicks([null, 0, 2], { kind: "ticks", expr: "0-9" }, 1)).toEqual([1, 2]);
-  });
-
-  it("names a scope", () => {
-    expect(scopeLabel({ kind: "last", n: 5 })).toBe("last 5 messages");
   });
 });

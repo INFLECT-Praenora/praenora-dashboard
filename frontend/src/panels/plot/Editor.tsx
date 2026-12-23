@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { kindsOf } from "../../viz/compare";
-import { CATEGORIES, layerLabel, PANELS, PER_SIDE, type Compiled } from "../../viz/compile";
+import { CATEGORIES, PANELS, PER_SIDE, type Compiled } from "../../viz/compile";
 import { PLOT_STYLE, type Axis, type Layer, type PlotDoc, type Reference } from "../../viz/doc";
 import type { LayerTable } from "../../viz/layers";
+import { refOf } from "../../viz/rows";
+import { painted } from "../../viz/settings";
 import { layerFor, nextId, usualStyle, type StreamSample } from "../../viz/views";
-import { Check, Choice, Field, NumberField } from "./fields";
+import { columnNames, layerNames } from "../../viz/words";
+import { Action, Check, Choice, Field, NumberField } from "./fields";
 import { LayerEditor } from "./LayerEditor";
 
 /** Without the fields that are undefined, so that the layout holds only what was chosen. */
@@ -44,7 +46,7 @@ function AxisEditor({ name, axis, discrete, ranked, panels, free, onAxis, onFree
             {ranked && <Check label="categories by value" name={`${name} categories by value`} checked={axis.byValue ?? false} onChange={(byValue) => set({ byValue: byValue || undefined })} />}
           </>
         )}
-        {panels && <Check label={discrete ? "own categories in each panel" : "own range in each panel"} name={`${name} range of each panel`} checked={free} onChange={onFree} />}
+        {panels && <Check label={`Same ${name} ${discrete ? "categories" : "range"} in every panel`} checked={!free} onChange={(shared) => onFree(!shared)} />}
       </div>
     </details>
   );
@@ -69,9 +71,11 @@ function References({ references, onChange }: { references: Reference[]; onChang
   );
 }
 
-/** The drawer beside a plot. Each change is given at once, as a new document. */
-export function Editor({ plot, tables, samples, compiled, onChange }: {
+/** All that a plot document says. Each change is given at once, as a new document. */
+export function Editor({ plot, original, tables, samples, compiled, onChange }: {
   plot: PlotDoc;
+  /** What its view opened with. */
+  original: PlotDoc | undefined;
   tables: LayerTable[];
   samples: StreamSample[];
   /** The drawing, unless it failed. */
@@ -92,11 +96,17 @@ export function Editor({ plot, tables, samples, compiled, onChange }: {
     const sample = samples.find((s) => s.stream.source === like?.source) ?? samples[0];
     const table = sample?.tables.find((t) => t.name === like?.table) ?? sample?.tables[0];
     if (!sample || !table) return;
-    const layer = { ...layerFor(sample, table), id: nextId(plot) };
+    const layer = { ...layerFor(sample, table), id: nextId(plot, original) };
     setLayers([...plot.layers, layer]);
     setOpened(layer.id);
   };
-  const columns = [...new Set(tables.flatMap((t) => t.table.columns.map((c) => c.name)))];
+  // By its role, a column parts the layers that have it under another name, too.
+  const byRole = (name: string) => {
+    const table = tables.find((t) => t.table.columns.some((c) => c.name === name))?.table;
+    return table ? refOf(table, table.columns.find((c) => c.name === name)!) : name;
+  };
+  const columns = [...new Map(tables.flatMap((t) => columnNames(t.table)).reverse().map((c) => [c.value, c])).values()].reverse(); // in the words of the first layer that has it
+  const names = layerNames(plot.layers);
   const roles = new Map<string, string>(tables.flatMap((t) => t.table.columns.flatMap((c) => (c.role ? [[`@${c.role}`, c.name] as const] : []))));
   const panels = (key: "wrap" | "column" | "row") => {
     const ref = plot.facet[key];
@@ -105,42 +115,43 @@ export function Editor({ plot, tables, samples, compiled, onChange }: {
   // Wrapped panels exclude a grid of columns and rows.
   const setPanels = (key: "wrap" | "column" | "row", column: string | undefined) => {
     const others = key === "wrap" ? {} : { column: plot.facet.column, row: plot.facet.row };
-    set({ facet: chosen({ limit: plot.facet.limit, ...(column === undefined && key === "wrap" ? { column: plot.facet.column, row: plot.facet.row } : others), [key]: column }) });
+    set({ facet: chosen({ limit: plot.facet.limit, ...(column === undefined && key === "wrap" ? { column: plot.facet.column, row: plot.facet.row } : others), [key]: column && byRole(column) }) });
   };
   const several = Boolean(plot.facet.wrap ?? plot.facet.column ?? plot.facet.row);
   const setStyle = (patch: Partial<PlotDoc["style"]>) => set({ style: chosen({ ...plot.style, ...patch }) });
-  const resetStyle = () => onChange({ ...plot, style: { ...PLOT_STYLE }, layers: plot.layers.map((l) => ({ ...l, style: usualStyle(plot, l) })) });
+  const resetStyle = () => onChange({ ...plot, style: { ...PLOT_STYLE }, layers: plot.layers.map((l) => ({ ...l, style: usualStyle(original, l) })) });
 
   return (
-    <div className="plot-editor scroll">
+    <>
       <Field label="Title" type="text" value={plot.title} onCommit={(title) => set({ title })} />
-      <h4>Layers</h4>
+      <h4>What is drawn <span className="muted">(each on top of the one before)</span></h4>
       {plot.layers.map((layer, i) => (
         <div key={layer.id} className="plot-layer">
           <div className="plot-layer-head">
-            <input type="checkbox" aria-label={`Show ${layerLabel(layer)}`} title="Show the layer" checked={!layer.hidden} onChange={(e) => setLayer(layer.id, { hidden: e.target.checked ? undefined : true })} />
+            <input type="checkbox" aria-label={`Show ${names[i]}`} title="Show the layer" checked={!layer.hidden} onChange={(e) => setLayer(layer.id, { hidden: e.target.checked ? undefined : true })} />
             <button className="plot-layer-name" aria-expanded={layer.id === opened} onClick={() => setOpened(layer.id === opened ? undefined : layer.id)}>
-              <span aria-hidden>{layer.id === opened ? "▾" : "▸"}</span> {layerLabel(layer)} <span className="muted">{layer.mark}</span>
+              <span aria-hidden>{layer.id === opened ? "▾" : "▸"}</span> {names[i]}
             </button>
-            <button aria-label={`Draw ${layerLabel(layer)} earlier`} title="Draw it below the one before" disabled={i === 0} onClick={() => swap(i, i - 1)}>↑</button>
-            <button aria-label={`Draw ${layerLabel(layer)} later`} title="Draw it above the next" disabled={i === plot.layers.length - 1} onClick={() => swap(i, i + 1)}>↓</button>
-            <button aria-label={`Remove ${layerLabel(layer)}`} title="Remove the layer" onClick={() => setLayers(plot.layers.filter((l) => l.id !== layer.id))}>✕</button>
+            <Action label={`Draw ${names[i]} earlier`} title="Draw it below the one before" does={i > 0 ? () => swap(i, i - 1) : undefined}>↑</Action>
+            <Action label={`Draw ${names[i]} later`} title="Draw it above the next" does={i < plot.layers.length - 1 ? () => swap(i, i + 1) : undefined}>↓</Action>
+            <button aria-label={`Remove ${names[i]}`} title="Remove the layer" onClick={() => setLayers(plot.layers.filter((l) => l.id !== layer.id))}>✕</button>
           </div>
           {layer.id === opened && tables[i] && (
             <LayerEditor
-              layer={layer} made={tables[i]} samples={samples} look={compiled?.looks[i]} colors={compiled?.colors} kinds={kindsIn(samples, layer)}
+              layer={layer} name={names[i]} made={tables[i]} samples={samples} look={compiled?.looks[i]} colors={compiled?.colors}
               onChange={(patch) => setLayer(layer.id, patch)}
+              onPaint={(color) => onChange(painted(plot, layer.id, color))}
               onColor={(name, color) => setStyle({ colors: { ...plot.style.colors, [name]: color } })}
             />
           )}
         </div>
       ))}
-      <button onClick={add} disabled={samples.length === 0}>Add a layer</button>
+      <button onClick={add} disabled={samples.length === 0}>Draw something else too</button>
       <h4>Panels</h4>
       <div className="fields">
         <Choice label="A panel for each" value={panels("wrap")} none="–" options={columns} onChange={(c) => setPanels("wrap", c)} />
-        <Choice label="Columns by" value={panels("column")} none="–" options={columns} onChange={(c) => setPanels("column", c)} />
-        <Choice label="Rows by" value={panels("row")} none="–" options={columns} onChange={(c) => setPanels("row", c)} />
+        <Choice label="Or a grid: columns by" value={panels("column")} none="–" options={columns} onChange={(c) => setPanels("column", c)} />
+        <Choice label="Or a grid: rows by" value={panels("row")} none="–" options={columns} onChange={(c) => setPanels("row", c)} />
         {several && (
           <NumberField
             label="Most panels" min={1} max={100} step={1} value={plot.facet.limit} placeholder={String(plot.facet.wrap ? PANELS : PER_SIDE)}
@@ -160,11 +171,6 @@ export function Editor({ plot, tables, samples, compiled, onChange }: {
         <Check label="grid" checked={plot.style.grid} onChange={(grid) => setStyle({ grid })} />
         <button onClick={resetStyle} title="Every layer and the plot get their first look again">Reset style</button>
       </div>
-    </div>
+    </>
   );
-}
-
-function kindsIn(samples: StreamSample[], layer: Layer): string[] {
-  const table = samples.find((s) => s.stream.source === layer.source)?.tables.find((t) => t.name === layer.table);
-  return table ? kindsOf(table) : [];
 }

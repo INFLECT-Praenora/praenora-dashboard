@@ -151,6 +151,9 @@ export function makeTable(
 /** Tables that every stream has; a record array of such a name goes by its place in the message. */
 const OWN = new Set(["message", "numbers", "diagnostics", "diagnostic numbers"]);
 
+/** Whether a table is made of what messages say once, as those of every type do. */
+export const ofWholeMessages = ({ name }: Table) => OWN.has(name);
+
 /** The tables of a stream's messages (all of one `type`), those its description names first. */
 export function tablesOf(type: string | null, messages: Message[]): Table[] {
   const parts = messages.map((message) => ({ message, ...extract(message) }));
@@ -193,7 +196,7 @@ function addNumbers(tables: Table[], name: string, rows: DataRow[]): void {
       .filter(([key, value]) => key !== TICK && typeof value === "number")
       .map(([field, value]) => ({ field, value, tick: row[TICK] })),
   );
-  if (long.length > 0) tables.push(makeTable(name, long, { holds: "numbers" }));
+  if (long.length > 0) tables.push(makeTable(name, long, { holds: "numbers", columns: { field: { label: "number" } } }));
 }
 
 function indexBy(rows: DataRow[] | undefined, key: string): Map<Cell, DataRow> {
@@ -230,6 +233,46 @@ function shownAt(row: DataRow, { value, by, lower, upper }: NonNullable<TableSpe
 /** The first column with a role. */
 export function columnWith(table: Table, role: Role): string | undefined {
   return table.columns.find((c) => c.role === role)?.name;
+}
+
+const known = new WeakMap<Table, Map<string, unknown>>();
+
+/** What is made of a table, made once however often it is asked for. */
+export function onceFor<T>(table: Table, id: string, make: () => T): T {
+  const made = known.get(table) ?? new Map<string, unknown>();
+  known.set(table, made);
+  if (!made.has(id)) made.set(id, make());
+  return made.get(id) as T;
+}
+
+/** The values of a column, each once. */
+export const valuesIn = (table: Table, name: string): Set<Cell> =>
+  onceFor(table, JSON.stringify(["values", name]), () => new Set(table.rows.map((row) => row[name] ?? null)));
+
+/** The most rows that share the values of these columns. */
+export function mostAlike(table: Table, names: string[]): number {
+  return onceFor(table, JSON.stringify(["alike", names]), () => {
+    const counts = new Map<string, number>();
+    let most = 0;
+    for (const row of table.rows) {
+      const id = JSON.stringify(names.map((name) => row[name] ?? null));
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+      most = Math.max(most, counts.get(id)!);
+    }
+    return most;
+  });
+}
+
+/** Whether a column has one value for all rows that share those of these columns. */
+export function fixedBy(table: Table, names: string[], column: string): boolean {
+  return onceFor(table, JSON.stringify(["fixed", names, column]), () => {
+    const seen = new Map<string, Cell>();
+    return table.rows.every((row) => {
+      const id = JSON.stringify(names.map((name) => row[name] ?? null));
+      if (!seen.has(id)) seen.set(id, row[column] ?? null);
+      return seen.get(id) === (row[column] ?? null);
+    });
+  });
 }
 
 const UNIT_ROLES: Partial<Record<Role, "unit" | "timeUnit">> = {

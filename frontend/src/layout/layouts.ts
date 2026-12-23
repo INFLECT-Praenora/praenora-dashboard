@@ -4,15 +4,27 @@ import type { DockviewApi, SerializedDockview } from "dockview-react";
 const LAST_KEY = "praenora.layout.last";
 const FILE_KIND = "praenora-dashboard-layout";
 
+/**
+ * A layout with every panel in its place, though one had the whole window when it was read:
+ * enlarging is of the moment, and a layout opened with it would hide the other panels.
+ */
+export function settled<T>(layout: T): T {
+  const grid = (layout as { grid?: unknown } | null)?.grid;
+  if (!grid || typeof grid !== "object" || !("maximizedNode" in grid)) return layout;
+  const rest: { maximizedNode?: unknown } = { ...grid };
+  delete rest.maximizedNode;
+  return { ...layout, grid: rest };
+}
+
 export function saveLast(layout: object): void {
-  localStorage.setItem(LAST_KEY, JSON.stringify(layout));
+  localStorage.setItem(LAST_KEY, JSON.stringify(settled(layout)));
 }
 
 export function loadLast(): SerializedDockview | null {
   const text = localStorage.getItem(LAST_KEY);
   if (!text) return null;
   try {
-    return JSON.parse(text) as SerializedDockview;
+    return settled(JSON.parse(text) as SerializedDockview);
   } catch {
     return null;
   }
@@ -23,7 +35,7 @@ export function forgetLast(): void {
 }
 
 export function toFile(name: string, layout: object): string {
-  return JSON.stringify({ kind: FILE_KIND, version: 1, name, layout }, null, 2);
+  return JSON.stringify({ kind: FILE_KIND, version: 1, name, layout: settled(layout) }, null, 2);
 }
 
 export function layoutFromFile(text: string): { name: string; layout: SerializedDockview } {
@@ -32,7 +44,7 @@ export function layoutFromFile(text: string): { name: string; layout: Serialized
   if (!layout || typeof layout !== "object" || !("grid" in layout) || !("panels" in layout)) {
     throw new Error("not a dashboard layout file");
   }
-  return { name: typeof doc.name === "string" ? doc.name : "imported", layout };
+  return { name: typeof doc.name === "string" ? doc.name : "imported", layout: settled(layout) };
 }
 
 /** The default arrangement: management on the left, the graph and plots in the middle, data on the

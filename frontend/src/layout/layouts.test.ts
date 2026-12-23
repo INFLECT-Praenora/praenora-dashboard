@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DockviewApi } from "dockview-react";
 import { PANELS } from "../panels/registry";
-import { buildDefault, forgetLast, layoutFromFile, loadLast, saveLast, toFile } from "./layouts";
+import { buildDefault, forgetLast, layoutFromFile, loadLast, saveLast, settled, toFile } from "./layouts";
 
 const doc = { grid: { root: { type: "branch", data: [] }, width: 1, height: 1, orientation: "HORIZONTAL" }, panels: {} };
 
@@ -21,6 +21,27 @@ describe("layout persistence", () => {
     expect(layoutFromFile(text)).toEqual({ name: "mine", layout: doc });
     expect(() => layoutFromFile('{"hello": 1}')).toThrow(/not a dashboard layout/);
     expect(() => layoutFromFile("not json")).toThrow();
+  });
+});
+
+describe("a layout with an enlarged panel", () => {
+  // Enlarging is of the moment: opened again, the other panels would be hidden, with no way to see why.
+  const enlarged = { ...doc, grid: { ...doc.grid, maximizedNode: { location: [0] } } };
+
+  it("is kept, saved to a file and opened without it", () => {
+    localStorage.clear();
+    saveLast(enlarged);
+    expect(JSON.parse(localStorage.getItem("praenora.layout.last")!)).toEqual(doc);
+    localStorage.setItem("praenora.layout.last", JSON.stringify(enlarged)); // kept by an earlier version
+    expect(loadLast()).toEqual(doc);
+    expect(JSON.parse(toFile("mine", enlarged)).layout).toEqual(doc);
+    expect(layoutFromFile(JSON.stringify(enlarged)).layout).toEqual(doc);
+    expect(settled(enlarged)).toEqual(doc);
+    expect(enlarged.grid.maximizedNode).toBeDefined(); // the layout in use is left alone
+  });
+
+  it("may be anything", () => {
+    for (const odd of [null, 3, {}, { grid: null }, { grid: 3 }]) expect(settled(odd)).toEqual(odd);
   });
 });
 

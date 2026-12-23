@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
+
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
 
 from praenora_dashboard.paths import PathNotAllowed
 from praenora_dashboard.runs.driver_attach import AttachError
@@ -46,3 +49,12 @@ def install_error_handlers(app: FastAPI) -> None:
         return JSONResponse({"detail": exc.to_dict()}, status_code=422)
 
     app.add_exception_handler(CliError, cli_error)
+
+    async def invalid(_request: Request, exc: Exception) -> Response:
+        """What is wrong with a request, without repeating it: not all that can be read can be
+        written, and it may hold a token."""
+        assert isinstance(exc, RequestValidationError)
+        errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
+        return Response(json.dumps({"detail": errors}), 422, media_type="application/json")
+
+    app.add_exception_handler(RequestValidationError, invalid)

@@ -70,3 +70,29 @@ describe("reading a plot from a layout", () => {
     expect(plot.references).toHaveLength(MAX_REFERENCES);
   });
 });
+
+describe("the options of a computed table", () => {
+  const options = (given: unknown) =>
+    readPlot({ layers: [{ id: "a", source: "s", table: "t", mark: "band", options: given }] })!.layers[0].options;
+
+  it("keep the levels of intervals that there can be, in order, each once", () => {
+    expect(options({ levels: [90, 50, 90, "80", 0, 100, 99.9, Number.NaN] })).toEqual({ levels: [50, 90, 99.9] });
+    expect(options({ levels: [] })).toEqual({ levels: [] });
+    expect(options({ levels: 50 })).toBeUndefined();
+    expect(options({ levels: [99.98, 0.5] })).toEqual({ levels: [0.5, 99.98] }); // of quantiles that a module may give
+    expect(options({ levels: Array.from({ length: 90 }, (_, i) => i + 1) })?.levels).toHaveLength(50);
+  });
+
+  it("say only what differs from the default", () => {
+    expect(options({ pool: true, knownOnly: false })).toBeUndefined();
+    expect(options({ pool: false, knownOnly: true, latest: false })).toEqual({ pool: false, knownOnly: true, latest: false });
+  });
+});
+
+describe("the saved view of a plot", () => {
+  it("is known by its id and when it was read, or not at all", () => {
+    const of = (saved: unknown) => readPlot({ layers: [], saved })!.saved;
+    expect(of({ id: "v1", at: "2026-01-01", more: 1 })).toEqual({ id: "v1", at: "2026-01-01" });
+    for (const nonsense of ["v1", { id: "v1" }, { id: 3, at: "x" }, null]) expect(of(nonsense)).toBeUndefined();
+  });
+});

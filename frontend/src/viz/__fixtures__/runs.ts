@@ -33,3 +33,20 @@ export function message(data: unknown, fields: Partial<Message> = {}): Message {
     ...fields,
   };
 }
+
+/** A run of a few candidates with several draws each, of two variables: every ensemble that there can be. */
+export const DRAWS: FixtureRun = (() => {
+  const ticks = [0, 1, 2, 3];
+  const rowsAt = (tick: number) => ["x", "y"].flatMap((variable_id, v) => ["a", "b"].flatMap((name, c) => [0, 1, 2, 3].flatMap((draw) =>
+    [0, 1, 2, 3].map((h) => ({ time: tick + h, value: 100 * v + 10 * c + draw + tick / 10 + h, variable_id, "x-candidate": name, draw, prediction_kind: "observation" })))));
+  const observedAt = (tick: number) => ["x", "y"].map((variable_id, v) => ({ time: tick + 1, value: 100 * v + 5 + tick, variable_id }));
+  const streams: StreamIndex[] = [
+    { source: "predict.predictions", type: "pmp.prediction-set", type_version: "1", idx: ticks, ticks, logical_times: ticks, bytes: ticks.map(() => 10) },
+    { source: "inputs.observations", type: "pmp.observation-batch", type_version: "1", idx: ticks.map((t) => t + 10), ticks, logical_times: ticks, bytes: ticks.map(() => 10) },
+  ];
+  const messages = ticks.flatMap((tick) => [
+    message({ issued_at: tick, predictions: rowsAt(tick) }, { idx: tick, tick, source: "predict.predictions", type: "pmp.prediction-set" }),
+    message({ observations: observedAt(tick) }, { idx: tick + 10, tick, source: "inputs.observations", type: "pmp.observation-batch" }),
+  ]);
+  return { streams: { next: 20, streams }, messages };
+})();

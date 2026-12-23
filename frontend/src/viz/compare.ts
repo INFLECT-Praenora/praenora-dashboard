@@ -8,7 +8,8 @@
 // (rank + u) / (n + 1), u uniform: with these, a perfect ensemble of any size covers what it says,
 // at the levels up to (n - 1) / (n + 1) that its members can bound; others are not given. What
 // limits a statistic is said in its notes.
-import { columnWith, makeTable, type Cell, type DataRow, type Table } from "./table";
+import { columnWith, makeTable, onceFor, type Cell, type DataRow, type Table } from "./table";
+import type { Derivation } from "./doc";
 import type { ColumnSpec, Role } from "./types/spec";
 
 export interface CompareOptions {
@@ -22,6 +23,8 @@ export interface CompareOptions {
   latest?: boolean;
   /** Only observations of ticks up to this one. */
   known?: number | null;
+  /** The central intervals drawn, in percent. */
+  levels?: number[];
 }
 
 export interface Derived {
@@ -31,6 +34,8 @@ export interface Derived {
 
 /** Interval levels, in percent, of ensembles given as members. */
 export const LEVELS = [50, 90];
+/** How many parameters are paired unless told otherwise. */
+export const PAIRED = 4;
 const NOMINAL = [10, 20, 30, 40, 50, 60, 70, 80, 90];
 const BINS = 10;
 /** The fewest members whose ranks say anything. */
@@ -45,6 +50,7 @@ const COLUMNS: Record<string, ColumnSpec> = {
   kind: { role: "kind" },
   issued_at: { role: "issued", label: "issue time" },
   lead_time: { label: "lead time", unitRole: "timeUnit" },
+  phase: { label: "forecast or fit" },
   residual: { label: "observed − predicted", unitRole: "unit" },
   error: { label: "observed − ensemble mean", unitRole: "unit" },
   ...Object.fromEntries(["lower", "upper", "median", "mean", "observed", "predicted"].map((name) => [name, { unitRole: "unit" as const }])),
@@ -106,11 +112,21 @@ function reader(table: Table) {
 
 /** The kinds of prediction a table holds that can be compared with observations. */
 export function kindsOf(table: Table): string[] {
-  const get = reader(table);
-  const kinds = new Set(table.rows.map((row) => String(get(row, "kind") ?? "prediction")));
-  kinds.delete("residual");
-  return [...kinds];
+  return onceFor(table, "kinds", () => {
+    const get = reader(table);
+    const kinds = new Set(table.rows.map((row) => String(get(row, "kind") ?? "prediction")));
+    kinds.delete("residual");
+    return [...kinds];
+  });
 }
+
+/** The kind of prediction that a computed table is made of unless one is chosen. */
+export function usualKind(table: Table, derive: Derivation): string | undefined {
+  return pickKind(table, undefined, derive === "residuals" ? AS_MEMBERS : [QUANTILE, ...AS_MEMBERS]);
+}
+
+/** Which predictions a computed table compares unless `options.phase` says: for calibration, only forecasts count. */
+export const usualPhase = (derive: Derivation) => (derive === "residuals" ? "all" : "forecast");
 
 function pickKind(table: Table, wanted: string | undefined, order: string[]): string | undefined {
   const kinds = kindsOf(table);
@@ -119,6 +135,10 @@ function pickKind(table: Table, wanted: string | undefined, order: string[]): st
 }
 
 const AS_MEMBERS = ["observation", "latent_mean", "state"];
+
+/** Says that the kind chosen is not there, as in another run, and what stands for it. */
+const missed = (wanted: string | undefined, used: string | undefined): string[] =>
+  wanted === undefined || used === undefined || wanted === used ? [] : [`There are no predictions of kind ${wanted}: uses ${used}.`];
 
 function trajectories(table: Table, kind: string | undefined): Trajectory[] {
   const get = reader(table);
@@ -322,7 +342,7 @@ const named = ({ series, variable }: { series: Cell; variable: Cell }) => [serie
 export function residuals(predictions: Table, observations: Table, options: CompareOptions = {}): Derived {
   const notes: string[] = [];
   const found: DataRow[] = [];
-  const wanted = options.phase ?? "all";
+  const wanted = options.phase ?? usualPhase("residuals");
   const kind = pickKind(predictions, options.kind, AS_MEMBERS);
   const pairing = new Pairing(usable(observations, options.known, notes));
   const compared = new Map<Cell, Set<string>>();
@@ -351,6 +371,7 @@ export function residuals(predictions: Table, observations: Table, options: Comp
   }
   const phase = pairing.chosen(wanted);
   const rows = phase === "all" ? found : found.filter((row) => row.phase === phase);
+  notes.push(...missed(options.kind, kind));
   if (kind) notes.push(`Compares predictions of kind ${kind}.`);
   pairing.note(wanted, notes);
   const counts = [...compared.values()].map((keys) => keys.size);
@@ -371,6 +392,7 @@ function groupsOf(predictions: Table, options: CompareOptions, notes: string[]):
     if (t.candidate !== null) group.candidates.add(t.candidate);
   }
   const groups = [...found.values()];
+  notes.push(...missed(options.kind, kind));
   if (kind === QUANTILE) notes.push("From the quantiles the module gave.");
   else if (kind && groups.length > 0) {
     const members = range(groups.map((g) => g.parts.length), "draw");
@@ -401,7 +423,7 @@ const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.le
 function centralPairs(quantiles: number[]): Array<[number, number, number]> {
   return quantiles.flatMap((low) => {
     const high = quantiles.find((q) => Math.abs(q - (1 - low)) < 1e-9);
-    return low < 0.5 && high !== undefined ? [[Math.round((1 - 2 * low) * 1000) / 10, low, high] as [number, number, number]] : [];
+    return low < 0.5 && high !== undefined ? [[Math.round((1 - 2 * low) * 1e6) / 1e4, low, high] as [number, number, number]] : [];
   });
 }
 
@@ -416,43 +438,100 @@ function eachTime(group: Group, visit: (time: number, at: Array<{ quantile: numb
   for (const time of ascending([...byTime.keys()])) visit(time, byTime.get(time)!);
 }
 
+/** The article of a level: an 80% interval. */
+const article = (level: number) => (/^(8|11(\.|$)|18(\.|$))/.test(String(level)) ? "An" : "A");
+
+/** The least members that a central interval of this level takes. */
+const takes = (level: number) => Math.ceil((100 + level) / (100 - level) - 1e-9);
+
+/** The levels offered for the intervals of an ensemble. */
+const OFFERED = [50, 80, 90, 95, 99];
+const byNumber = (values: Iterable<number>) => ascending([...new Set(values)]);
+
+export interface LevelChoice {
+  level: number;
+  /** It is asked for. */
+  on: boolean;
+  /** Why no forecast can have it. */
+  lacks?: string;
+}
+
+/** What there is to choose of an ensemble: its most members, or the levels of the quantiles given. */
+const ensembleIn = (predictions: Table, wanted: string | undefined, pool: boolean) =>
+  onceFor(predictions, JSON.stringify(["ensemble", wanted, pool]), () => {
+    const { kind, groups } = groupsOf(predictions, { kind: wanted, pool }, []);
+    return {
+      members: groups.reduce((most, g) => Math.max(most, g.parts.length), 0),
+      ofCandidates: groups.some((g) => g.first.candidate !== null),
+      given: kind === QUANTILE ? byNumber(groups.flatMap((g) => centralPairs(g.parts.flatMap((t) => t.quantile ?? [])).map(([level]) => level))) : undefined,
+    };
+  });
+
+/**
+ * The central intervals that predictions can have, and those that these options ask for. When it
+ * is known how many `members` the forecasts drawn have, by those.
+ */
+export function levelsOf(predictions: Table, options: CompareOptions = {}, members?: number): LevelChoice[] {
+  const { given, members: most } = ensembleIn(predictions, options.kind, options.pool !== false);
+  if (given) return given.map((level) => ({ level, on: options.levels?.includes(level) ?? true }));
+  const [wanted, there] = [options.levels ?? LEVELS, members ?? most];
+  return byNumber([...OFFERED, ...wanted]).map((level) => ({
+    level,
+    on: wanted.includes(level),
+    ...(takes(level) > there ? { lacks: `takes ${takes(level)} members, there are ${there}` } : {}),
+  }));
+}
+
+/** Whether each candidate can have an ensemble of its own, and if not, why; undefined where there is no such question. */
+export function candidatesApart(predictions: Table, options: CompareOptions = {}): { lacks?: string } | undefined {
+  const { given, ofCandidates, members } = ensembleIn(predictions, options.kind, false);
+  if (given || !ofCandidates) return undefined;
+  return members >= takes(50) ? {} : { lacks: `each candidate has ${plural(members, "draw")}, an ensemble takes ${takes(50)}` };
+}
+
 /** Central intervals of the ensemble at each time of its forecast, a row per level. */
 export function intervals(predictions: Table, options: CompareOptions = {}): Derived {
   const notes: string[] = [];
   const rows: DataRow[] = [];
   const { kind, groups } = groupsOf(predictions, options, notes);
-  /** By level, the forecasts with too few members, and the most that one of them has. */
-  const short = new Map<number, { forecasts: number; members: number }>();
+  /** By level, the forecasts with too few members, the most that one of them has, and whether another time has enough. */
+  const short = new Map<number, { forecasts: number; members: number; elsewhere: boolean }>();
   let apart = false;
+  const given = new Set<number>();
   for (const group of groups) {
-    const few = new Map<number, number>();
+    const few = new Map<number, { members: number; times: number }>();
+    let times = 0;
     apart ||= kind !== QUANTILE && group.parts.some((t) => t.times.length !== group.parts[0].times.length || t.times[0] !== group.parts[0].times[0]);
     eachTime(group, (time, at) => {
       const row = { ...identity(group.first), time };
+      times += 1;
       if (kind === QUANTILE) {
         const value = new Map(at.map((a) => [a.quantile, a.value]));
         for (const [level, low, high] of centralPairs([...value.keys()].filter(numeric))) {
-          rows.push({ ...row, level, lower: value.get(low)!, upper: value.get(high)! });
+          given.add(level);
+          if (options.levels?.includes(level) ?? true) rows.push({ ...row, level, lower: value.get(low)!, upper: value.get(high)! });
         }
         return;
       }
       const values = ascending(at.map((a) => a.value));
-      for (const level of LEVELS) {
+      for (const level of options.levels ?? LEVELS) {
         const lower = quantileAt(values, (100 - level) / 200);
         const upper = quantileAt(values, (100 + level) / 200);
-        if (lower === null || upper === null) few.set(level, Math.max(few.get(level) ?? 0, values.length));
+        if (lower === null || upper === null) few.set(level, { members: Math.max(few.get(level)?.members ?? 0, values.length), times: (few.get(level)?.times ?? 0) + 1 });
         else rows.push({ ...row, level, lower, upper, members: values.length });
       }
     });
-    for (const [level, members] of few) {
-      const known = short.get(level) ?? { forecasts: 0, members: 0 };
-      short.set(level, { forecasts: known.forecasts + 1, members: Math.max(known.members, members) });
+    for (const [level, { members, times: without }] of few) {
+      const known = short.get(level) ?? { forecasts: 0, members: 0, elsewhere: false };
+      short.set(level, { forecasts: known.forecasts + 1, members: Math.max(known.members, members), elsewhere: known.elsewhere || without < times });
     }
   }
-  for (const [level, { forecasts, members }] of short) {
-    const takes = Math.ceil((100 + level) / (100 - level));
-    const where = forecasts === groups.length ? `, there are ${members}` : ` for ${forecasts} of ${groups.length} forecasts, which have fewer`;
-    notes.push(`A ${level}% interval takes ${takes} members: it is not drawn${where}.`);
+  for (const [level, { forecasts, members, elsewhere }] of short) {
+    const where = elsewhere ? " at times that have fewer" : forecasts === groups.length ? `, there are ${members}` : ` for ${forecasts} of ${groups.length} forecasts, which have fewer`;
+    notes.push(`${article(level)} ${level}% interval takes ${takes(level)} members: it is not drawn${where}.`);
+  }
+  if (kind === QUANTILE && groups.length > 0) {
+    for (const level of options.levels ?? []) if (!given.has(level)) notes.push(`The module gave no quantiles for ${article(level).toLowerCase()} ${level}% interval.`);
   }
   if (apart) notes.push("In some forecasts, not all members are predicted at the same times: an interval holds those predicted at its time.");
   if (kind && NOISE_FREE.has(kind)) notes.push(noiseFree(kind));
@@ -475,7 +554,7 @@ export function center(predictions: Table, options: CompareOptions = {}): Derive
       rows.push({ ...row, median: quantileAt(values, 0.5)!, mean: mean(values), members: values.length });
     });
   }
-  return derived("center", "median of the ensemble", rows, []);
+  return derived("center", "median of the ensemble", rows, missed(options.kind, kind));
 }
 
 const noiseFree = (kind: string) =>
@@ -521,7 +600,7 @@ function check(predictions: Table, observations: Table, options: CompareOptions)
   const notes: string[] = [];
   const { kind, groups } = groupsOf(predictions, options, notes);
   const pairing = new Pairing(usable(observations, options.known, notes));
-  const wanted = options.phase ?? "forecast";
+  const wanted = options.phase ?? usualPhase("ensemble");
   const given = new Set<number>();
   let found: Check[] = [];
   for (const { first, parts } of groups) {
@@ -631,6 +710,7 @@ function ranked(predictions: Table, observations: Table, options: CompareOptions
     const each = seen.size === 1 ? "" : "each ";
     const how = !latest ? `counted ${count} times: once for each ${noun}`
       : `${each}counted once${apart ? " for each candidate" : ""}, by its latest ${noun}`;
+    if (noun !== "forecast") notes.push("Fits do not test calibration: the predictions were made with the observations at hand.");
     notes.push(`${plural(seen.size, "observation")}${series.size > 1 ? ` of ${plural(series.size, "series")}` : ""}, ${how}.`);
   }
   return { ...checked, groups: [...groups.values()] };
@@ -672,7 +752,7 @@ export function coverage(predictions: Table, observations: Table, options: Compa
 }
 
 /** Every pair of the most shared parameters, a row per candidate that has both. */
-export function pairs(parameters: Table, limit = 4): Derived {
+export function pairs(parameters: Table, limit = PAIRED): Derived {
   const get = reader(parameters);
   const name = columnWith(parameters, "parameter")!;
   const counts = new Map<string, number>();

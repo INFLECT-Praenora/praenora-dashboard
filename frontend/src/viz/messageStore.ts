@@ -145,6 +145,9 @@ export class MessageStore {
     this.streams = [...streams.values()];
   }
 
+  /** Whether a message was asked for in vain; it is asked for again when the streams are read again. */
+  isLost = (idx: number): boolean => this.failed.has(idx);
+
   private missing(): number[] {
     const idx = new Set<number>();
     for (const list of this.wanted.values()) {

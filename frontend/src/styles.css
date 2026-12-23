@@ -17,8 +17,8 @@ html, body, #root { height: 100%; margin: 0; }
 body { background: var(--surface); color: var(--ink); font: 12px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 button, input, select, textarea { font: inherit; color: var(--ink); background: var(--surface-3); border: 1px solid var(--axis); border-radius: 4px; padding: 2px 8px; }
 button { cursor: pointer; }
-button:hover:not(:disabled) { border-color: var(--ink-2); }
-button:disabled { opacity: 0.45; cursor: default; }
+button:hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--ink-2); }
+button:disabled, button[aria-disabled="true"], input[aria-disabled="true"] { opacity: 0.45; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.on { background: var(--accent); border-color: var(--accent); }
 input[type="checkbox"] { padding: 0; }
@@ -152,10 +152,19 @@ td.actions button { margin-left: 4px; }
 .plot-cards .card { margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .plot-cards .chips { margin-top: auto; padding-top: 4px; }
 .plot-cards .chips button { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.plot-gallery > .field { max-width: 340px; }
+.plot-card-head { display: flex; align-items: baseline; gap: 6px; }
+.plot-card-head b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.plot-remove { padding: 0 5px; border-color: transparent; background: none; color: var(--ink-2); }
+.plot-left { display: inline-flex; }
+.plot-start .form-row { align-items: flex-end; max-width: 560px; }
+.plot-start .field { flex: 1; min-width: 0; margin: 0; }
+.plot-questions { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; margin: 6px 0; }
+.plot-questions button { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 6px 8px; background: var(--surface-2); border-color: var(--line); }
 
+.plot-panel { container: plot / inline-size; }
+.plot-panel, .plot-gallery { outline: none; }
 .plot-main { flex: 1; display: flex; min-height: 0; gap: 8px; }
-.plot-area { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.plot-area { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
 /* Over the drawing: in the flow, it would resize the drawing each time messages load. */
 .plot-loading { position: absolute; top: 0; right: 4px; z-index: 1; padding: 0 4px; background: var(--surface); pointer-events: none; }
 .plot-box { flex: 1; min-height: 80px; overflow: auto; position: relative; }
@@ -175,12 +184,20 @@ td.actions button { margin-left: 4px; }
 .vega-tip.left { --dx: calc(-100% - 10px); }
 .vega-tip.above { --dy: calc(-100% - 6px); }
 
-.plot-editor { flex: 0 0 300px; box-sizing: border-box; padding: 0 6px 12px 8px; border-left: 1px solid var(--line); }
+.plot-drawer { flex: 0 0 300px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; padding-left: 8px; border-left: 1px solid var(--line); }
+.plot-drawer-head { flex: none; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.plot-drawer-head .form-row { flex-wrap: wrap; margin: 0 0 4px; }
+.plot-editor { flex: 1; min-height: 0; box-sizing: border-box; padding: 0 6px 12px 0; }
 .plot-editor .field { margin: 0; min-width: 0; }
-.plot-editor .field input:not([type="checkbox"]), .plot-editor .field select, .plot-gallery .field select { width: 100%; box-sizing: border-box; }
+.plot-editor .field input:not([type="checkbox"]), .plot-editor .field select, .plot-editor .field textarea, .plot-gallery .field select { width: 100%; box-sizing: border-box; }
 .plot-editor input[type="range"], .plot-editor input[type="color"] { padding: 0; }
 .plot-editor input[type="color"] { width: 26px; height: 18px; flex: none; }
 .plot-editor .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; align-items: end; margin: 4px 0; }
+/* Long choices: a line for each, with its name before it. */
+.plot-editor .plot-lines { grid-template-columns: 1fr; }
+.plot-lines .field { flex-direction: row; align-items: center; gap: 6px; }
+.plot-lines .field > span { flex: 0 0 92px; }
+.plot-editor .plot-lines .field select, .plot-editor .plot-lines .field input { flex: 1; min-width: 0; width: 0; }
 .plot-editor .wide { grid-column: 1 / -1; }
 .plot-editor .check { min-width: 0; margin: 2px 0; }
 .plot-editor .field-inline { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -190,8 +207,31 @@ td.actions button { margin-left: 4px; }
 .plot-layer-head button { padding: 0 5px; border-color: transparent; background: none; }
 .plot-layer-head .plot-layer-name { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plot-layer-body { padding: 2px 8px 8px; border-top: 1px solid var(--line); }
-.plot-filter { border-left: 2px solid var(--axis); padding-left: 6px; margin: 4px 0; }
+.plot-filter { position: relative; border-left: 2px solid var(--axis); padding-left: 6px; margin: 4px 0; }
+.plot-filter > .plot-remove { float: right; }
 .plot-values { max-height: 150px; overflow: auto; }
+.plot-values-name { color: var(--ink-2); font-size: 11px; }
+.plot-quick .plot-settings { display: flex; flex-direction: column; gap: 4px; }
+.plot-quick .field { margin: 6px 0; }
+.plot-quick .fields .field { margin: 0; }
+.plot-quick h4 { margin: 8px 0 4px; }
+.plot-setting { margin: 6px 0; }
+.plot-setting .plot-values { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.plot-setting .form-row { margin: 0; }
+.plot-setting .form-row button { padding: 0 6px; font-size: 11px; }
+.plot-quick .plot-layer-name { white-space: normal; }
+.plot-colors { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; margin: 6px 0; }
+.plot-save { border: 1px solid var(--axis); border-radius: 6px; padding: 4px 8px; margin: 6px 0; background: var(--surface-2); }
+.plot-save .form-row { flex-wrap: wrap; }
+
+/* In a narrow panel the settings are below the plot, in columns: beside it, it would be too narrow to read (ROOM in PlotPanel.tsx). */
+@container plot (max-width: 719px) {
+  .plot-main { flex-direction: column; }
+  .plot-drawer { flex: 0 1 auto; max-height: 45%; padding: 6px 0 0; border-left: none; border-top: 1px solid var(--line); }
+  .plot-drawer-head { display: flex; flex-wrap: wrap; gap: 0 12px; }
+  .plot-editor .plot-settings { display: block; columns: 230px; column-gap: 16px; }
+  .plot-settings > * { break-inside: avoid; }
+}
 .swatches { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
 .swatch-button { width: 14px; height: 14px; padding: 0; border-radius: 3px; }
 .swatch-button.on { outline: 2px solid var(--ink); outline-offset: 1px; }

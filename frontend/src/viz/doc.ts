@@ -28,6 +28,7 @@ export type Ramp = (typeof RAMPS)[number];
 export const MAX_LAYERS = 40;
 export const MAX_REFERENCES = 60;
 const MAX_PARTS = 100;
+const MAX_LEVELS = 50;
 
 export interface Filter {
   column: ColumnRef;
@@ -92,7 +93,7 @@ export interface Axis {
   max?: number;
   /** Categories in order of the other axis's values instead of by name. */
   byValue?: boolean;
-  /** The most categories shown: the first by value, or else those with the most rows. */
+  /** The most categories shown: the first by value, or else those with the most records. */
   limit?: number;
 }
 
@@ -108,10 +109,19 @@ export interface PlotStyle {
   colors?: Record<string, string>;
 }
 
+/** A saved view as it was read: another may have changed it since. */
+export interface SavedAs {
+  id: string;
+  /** Its `updated_at`. */
+  at: string;
+}
+
 export interface PlotDoc {
   version: 1;
   /** The view it was made from. */
   view?: string;
+  /** The saved view it was opened from, or saved as. */
+  saved?: SavedAs;
   title: string;
   layers: Layer[];
   facet: { column?: ColumnRef; row?: ColumnRef; wrap?: ColumnRef; limit?: number };
@@ -138,6 +148,11 @@ export function newPlot(fields: Partial<PlotDoc> = {}): PlotDoc {
     ...rest,
     style: { ...PLOT_STYLE, ...style },
   };
+}
+
+/** The layer that a plot is about: its first visible one that is no reference line. */
+export function leading({ layers }: Pick<PlotDoc, "layers">): Layer | undefined {
+  return layers.find((l) => !l.hidden && l.mark !== "rule") ?? layers.find((l) => l.mark !== "rule") ?? layers[0];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -196,14 +211,18 @@ function readStyle(value: unknown): LayerStyle {
 
 function readOptions(value: unknown): Layer["options"] {
   if (!isFields(value)) return undefined;
-  return defined({
+  const levels = Array.isArray(value.levels) ? list(value.levels).flatMap((level) => number(level) ?? []).filter((level) => level > 0 && level < 100) : undefined;
+  const options = defined({
     kind: text(value.kind),
-    pool: flag(value.pool),
+    // What says the default says nothing.
+    pool: value.pool === false ? false : undefined,
     phase: oneOf(value.phase, ["all", "fit", "forecast", "either"] as const),
     latest: flag(value.latest),
-    knownOnly: flag(value.knownOnly),
+    knownOnly: value.knownOnly === true ? true : undefined,
     parameters: whole(value.parameters, 2, 8),
+    levels: levels && [...new Set(levels)].sort((a, b) => a - b).slice(0, MAX_LEVELS),
   });
+  return Object.keys(options).length > 0 ? options : undefined;
 }
 
 function readLayer(value: unknown): Layer[] {
@@ -279,6 +298,12 @@ function readReference(value: unknown): Reference[] {
   return axis && at !== undefined ? [defined({ axis, at, label })] : [];
 }
 
+function readSaved(value: unknown): SavedAs | undefined {
+  if (!isFields(value)) return undefined;
+  const [id, at] = [text(value.id), text(value.at)];
+  return id && at ? { id, at } : undefined;
+}
+
 /** The plot in a panel's parameters or a file; null when there is none, or one of a later version. */
 export function readPlot(value: unknown): PlotDoc | null {
   if (!isFields(value) || !Array.isArray(value.layers) || (value.version ?? 1) !== 1) return null;
@@ -292,6 +317,7 @@ export function readPlot(value: unknown): PlotDoc | null {
   return defined({
     version: 1 as const,
     view: text(value.view),
+    saved: readSaved(value.saved),
     title: text(value.title) ?? "",
     layers,
     facet: readFacet(value.facet),

@@ -78,14 +78,22 @@ Data panel shows the views of its source only.
   run. Views of calibration, residuals and errors take all ticks, wherever the cursor is. Each plot
   says which ticks it is drawn from. Open several (*Layout ▸ Add a panel*): each keeps its own plot,
   and layouts save them.
-- *Edit* changes anything: the layers (which messages, which table or statistic of it, which ticks),
-  the marks and columns, panels by a column, axes, reference lines, and the style (colors, sizes,
-  widths, dashes, shapes, opacity, text size, grid, legend). Overlay layers of several messages to
-  compare them.
+- *Adjust* opens the settings that matter for the view: which variables, series and ticks are shown,
+  interval levels, colors and marker sizes, the panels. A small panel gets the whole window while they
+  are open (*Smaller* gives it back); a floating one shows them where it is, so make it large enough.
+  *Advanced* beside them changes everything: what is drawn from which messages (several can be drawn
+  over each other), how, axes, reference lines and style.
+- Trying things out is safe: *Undo* and *Redo* (Ctrl+Z and Ctrl+Y, or ⌘Z and ⇧⌘Z) go step by step, and
+  *Reset view* goes back to what the view opened with. Plots changed and left with *◂ Views* wait in
+  the gallery under *Changed and not saved*, the latest 10 of them.
+- *Save as a view…* keeps a plot in the gallery under a name, for every run whose messages have the
+  same types, and for everyone who uses the server. A saved view can be updated, or deleted there.
+- *Start from a question* makes a new plot: choose data and a number, then what you want to know
+  (how it changes over time, how it is distributed, which candidate has the best, ...).
 - Point at a mark for its values; click one to highlight its candidate, draw or series in every
   plot, or choose it by name in the toolbar; shift-click to move the cursor to its tick.
-- *Table* shows the rows behind the drawing: filtered, but before a statistic is taken or rows are
-  left out for their number. *Export* saves the picture (SVG, PNG; with the plot's notes, if you
+- *Table* shows the records behind the drawing: filtered, but before a statistic is taken or records
+  are left out for their number. *Export* saves the picture (SVG, PNG; with the plot's notes, if you
   like), the plot with its data (Vega-Lite) or its tables (CSV). To a spreadsheet, cells that begin
   with `=`, `+`, `-` or `@` may be formulas: import a CSV from a run you do not trust as text.
 - The notes below a plot say what a statistic is taken over and what was left out. Check them before
@@ -94,7 +102,7 @@ Data panel shows the views of its source only.
 To try every view without a workflow that has all these messages, make a synthetic run and import
 it (*Runs → Import a run*): `uv run python scripts/make_demo_run.py <new directory>`, in a checkout.
 
-Replay: space plays and pauses, ← and → step (shift for 10), the slider scrubs. A live run can be
+Replay: space plays and pauses (unless it presses a button), ← and → step (shift for 10), the slider scrubs. A live run can be
 paused and stepped back through while it keeps running; *live* returns to following it.
 
 `praenora-dashboard serve --help` lists the options (`--host`, `--port`, `--data-dir`,

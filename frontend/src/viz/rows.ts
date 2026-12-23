@@ -87,6 +87,11 @@ export function resolve(table: Table | undefined, ref: ColumnRef | undefined): C
   return table.columns.find((c) => c.name === name);
 }
 
+/** How a plot refers to a column: by its role, which other tables have too, or else by its name. */
+export function refOf(table: Table, column: Column): ColumnRef {
+  return column.role && columnWith(table, column.role) === column.name ? `@${column.role}` : column.name;
+}
+
 const several = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 
 const STAT: Record<Stat, (values: number[]) => number> = {
@@ -222,8 +227,8 @@ function prepare(input: LayerInput, facet: PlotDoc["facet"], axes: Axes): Prepar
     }
     return true;
   });
-  if (unplaced > 0) notes.push(`${several(unplaced, "row")} ${unplaced === 1 ? "has no value and is" : "have no value and are"} not drawn.`);
-  if (notPositive > 0) notes.push(notShown(notPositive, "row"));
+  if (unplaced > 0) notes.push(`${several(unplaced, "record")} ${unplaced === 1 ? "has no value and is" : "have no value and are"} not drawn.`);
+  if (notPositive > 0) notes.push(notShown(notPositive, "record"));
   return made;
 }
 
@@ -335,14 +340,16 @@ function draw(p: Prepared, binsIn: ReturnType<typeof commonBins>, axes: Axes): L
   }
   if (x?.type === "number" && on !== "x") drawn.sort((a, b) => Number(a.x) - Number(b.x));
   const label = STAT_LABEL[stat](measured?.label ?? measured?.name ?? "");
-  const result: Column = { name: label, label, type: "number", unitRole: stat === "count" || !measured ? undefined : unitRole(measured) };
+  // Errors are taken without their sign: which end of the values is good says nothing of them.
+  const better = stat === "count" || stat === "rms" || stat === "mae" ? undefined : measured?.better;
+  const result: Column = { name: label, label, type: "number", unitRole: stat === "count" || !measured ? undefined : unitRole(measured), ...(better ? { better } : {}) };
   const units = (c: Column | undefined, channel: "x" | "y") => (on === channel && stat === "count" ? [] : unitsOf(p, c));
   return {
     rows: layer.mark === "rule" ? distinct(drawn) : drawn, notes, shape,
     x: on === "x" ? result : x,
     y: on === "y" && (measured || stat === "count") ? result : y,
     color: on === "c" ? result : color,
-    tips: [{ name: "rows", type: "number" }],
+    tips: [{ name: "records", type: "number" }],
     units: { x: units(x, "x"), y: units(y, "y") },
   };
 }

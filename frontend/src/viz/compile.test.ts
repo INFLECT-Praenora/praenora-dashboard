@@ -272,8 +272,8 @@ describe("compiling a plot", () => {
 
   it("says which layer a note is about, when there are several", () => {
     const [good, bad] = [table([{ time: 1, value: 1 }]), makeTable("t", [{ time: 1, value: null }, { time: 2, value: 1 }])];
-    expect(compile(newPlot({ layers: [point(), point({ name: "observed" })] }), [good, bad]).notes).toEqual(["observed: 1 row has no value and is not drawn."]);
-    expect(compile(newPlot({ layers: [point({ name: "observed" })] }), [bad]).notes).toEqual(["1 row has no value and is not drawn."]);
+    expect(compile(newPlot({ layers: [point(), point({ name: "observed" })] }), [good, bad]).notes).toEqual(["observed: 1 record has no value and is not drawn."]);
+    expect(compile(newPlot({ layers: [point({ name: "observed" })] }), [bad]).notes).toEqual(["1 record has no value and is not drawn."]);
   });
 
   it("marks the cursor in plots over ticks", async () => {
@@ -538,18 +538,28 @@ describe("what a plot says", () => {
     expect(texts(view, "axis-title")).toContain("loss (lower is better)");
   });
 
+  it("puts the best first also by a mean, and keeps saying which end is good", async () => {
+    const rows = Array.from({ length: 40 }, (_, i) => [0, 1].map((again) => ({ name: `n${i}`, loss: i + again }))).flat();
+    const scores = makeTable("t", rows, { columns: { loss: { role: "score", better: "lower" } } });
+    const plot = (stat: "mean" | "count") => newPlot({ layers: [newLayer({ source: "s", table: "t", mark: "bar", x: stat === "count" ? undefined : "loss", y: "name", stat })], y: { byValue: true, limit: 30 } });
+    const best = compile(plot("mean"), [scores]);
+    expect(new Set(best.rows.map((r) => r.y))).toEqual(new Set(Array.from({ length: 30 }, (_, i) => `n${i}`)));
+    expect(texts((await render(best)).view, "axis-title").join(" ")).toContain("mean loss (lower is better)");
+    expect(texts((await render(compile(plot("count"), [scores]))).view, "axis-title").join(" ")).not.toContain("better");
+  });
+
   it("goes with the files made of it", () => {
     const plot = newPlot({ title: "T", layers: [point()] });
     const data = [{ table: makeTable("t", [{ time: 1, value: null }, { time: 1, value: 1 }]), notes: [] }];
     const spec = (caption?: boolean) => compilePlot(plot, data, LIGHT, { width: 400, height: 300 }, { caption }).spec as unknown as { usermeta: { notes: string[] }; title: { text: string; subtitle?: string[] } };
-    expect(spec().usermeta.notes).toEqual(["1 row has no value and is not drawn."]);
+    expect(spec().usermeta.notes).toEqual(["1 record has no value and is not drawn."]);
     expect(spec().title.subtitle).toBeUndefined();
-    expect(spec(true).title.subtitle!.join(" ")).toBe("1 row has no value and is not drawn.");
+    expect(spec(true).title.subtitle!.join(" ")).toBe("1 record has no value and is not drawn.");
   });
 
   it("tells the editor how each layer looks and which axes hold categories", () => {
     const compiled = compile(newPlot({ layers: [point({ color: "name" }), point({ mark: "band", y2: "value", style: { color: "ink" } })] }), [table([{ time: 1, value: 1, name: "a" }]), table([{ time: 1, value: 1 }])]);
-    expect(compiled.looks[0]).toMatchObject({ categories: ["a"], opacity: 0.8 });
+    expect(compiled.looks[0]).toMatchObject({ categories: ["a"], opacity: 0.8, size: 45 });
     expect(compiled.looks[1]).toMatchObject({ color: DARK.ink, opacity: 0.25 });
     expect(compiled.discrete).toEqual({ x: false, y: false });
   });

@@ -1,35 +1,16 @@
 import { useMemo, useState } from "react";
+import { byName } from "../../viz/colors";
+import { kindsOf, PAIRED, usualKind, usualPhase } from "../../viz/compare";
 import type { Look } from "../../viz/compile";
 import { DASHES, DERIVATIONS, MARKS, RAMPS, SHAPES, STATS, type Filter, type Layer, type LayerStyle } from "../../viz/doc";
 import { COMPARES, observationsIn, type LayerTable } from "../../viz/layers";
-import { categoryOf, DEFAULT_BINS, resolve } from "../../viz/rows";
+import { categoryOf, DEFAULT_BINS, refOf, resolve } from "../../viz/rows";
 import { parseTicks, type Scope } from "../../viz/scope";
+import { areaOf, diameterOf, optioned, takesBins } from "../../viz/settings";
 import type { Cell, Column, Table } from "../../viz/table";
-import { colorOf, DARK } from "../../viz/theme";
 import { layerFor, type StreamSample } from "../../viz/views";
-import { Check, Choice, Entry, Field, NumberField, type Option } from "./fields";
-
-const SCOPES: Option[] = [
-  { value: "cursor", label: "at the cursor" },
-  { value: "upto", label: "up to the cursor" },
-  { value: "last", label: "the last few" },
-  { value: "ticks", label: "chosen" },
-  { value: "all", label: "all" },
-];
-const COMPUTED: Record<(typeof DERIVATIONS)[number], string> = {
-  intervals: "intervals of the ensemble",
-  center: "median and mean of the ensemble",
-  residuals: "each prediction against observations",
-  ensemble: "the ensemble against observations",
-  pit: "ranks of observations (PIT)",
-  coverage: "coverage of intervals",
-  pairs: "pairs of parameters",
-};
-const PALETTE = [
-  ...["blue", "orange", "green", "amber", "pink", "leaf green", "purple", "red"].map((name, i) => ({ name, color: `series-${i + 1}` })),
-  { name: "text color", color: "ink" }, { name: "gray", color: "muted" },
-];
-const MAX_VALUES = 60;
+import { columnNames, columnWords, DERIVED_WORDS, MARK_WORDS, PHASE_WORDS, SCOPES, STAT_WORDS, usually } from "../../viz/words";
+import { Check, Choice, Color, Entry, Field, NumberField, Slider, ValueList } from "./fields";
 
 type Change = (patch: Partial<Layer>) => void;
 
@@ -40,7 +21,7 @@ function Ticks({ scope, onChange }: { scope: Scope; onChange: (scope: Scope) => 
   };
   return (
     <>
-      <Choice label="Ticks" value={scope.kind} options={SCOPES} onChange={(kind) => { setError(null); onChange(start[kind as Scope["kind"]]); }} />
+      <Choice label="From which ticks" value={scope.kind} options={SCOPES} onChange={(kind) => { setError(null); onChange(start[kind as Scope["kind"]]); }} />
       {scope.kind === "last" && <NumberField label="How many messages" min={1} step={1} value={scope.n} onCommit={(n) => n !== undefined && n >= 1 && onChange({ kind: "last", n: Math.round(n) })} />}
       {scope.kind === "ticks" && (
         <Field
@@ -61,26 +42,6 @@ function Ticks({ scope, onChange }: { scope: Scope; onChange: (scope: Scope) => 
   );
 }
 
-function Color({ label, value, onChange }: { label: string; value: string; onChange: (color: string) => void }) {
-  return (
-    <div className="field" role="group" aria-label={`${label} choices`}>
-      <span>{label}</span>
-      <div className="swatches">
-        {PALETTE.map(({ name, color }) => {
-          const on = colorOf(color, DARK) === colorOf(value, DARK);
-          return (
-            <button
-              key={name} title={name} aria-label={`${label}: ${name}`} aria-pressed={on} className={on ? "swatch-button on" : "swatch-button"}
-              style={{ background: colorOf(color, DARK) }} onClick={() => onChange(color)}
-            />
-          );
-        })}
-        <Entry label={label} type="color" value={colorOf(value, DARK)} onCommit={onChange} />
-      </div>
-    </div>
-  );
-}
-
 function FilterEditor({ filter, column, table, onChange, onRemove }: {
   filter: Filter;
   column: Column | undefined;
@@ -88,53 +49,39 @@ function FilterEditor({ filter, column, table, onChange, onRemove }: {
   onChange: (filter: Filter) => void;
   onRemove: () => void;
 }) {
-  const [find, setFind] = useState("");
   const { column: name, in: only, notIn = [] } = filter;
+  const words = column ? columnWords(table, column) : name;
   const listed = column?.type === "category" || only !== undefined || filter.notIn !== undefined;
   const values = useMemo(() => {
     if (!column || !listed) return [];
     // Those chosen at another tick may not be in the table now: they stay as they are.
     const all = new Set<Cell>([...table.rows.map((row) => row[column.name] ?? null), ...(filter.in ?? []), ...(filter.notIn ?? [])]);
-    const order = new Intl.Collator(undefined, { numeric: true });
-    return [...all].sort((a, b) => order.compare(categoryOf(a), categoryOf(b)));
+    return [...all].sort((a, b) => byName.compare(categoryOf(a), categoryOf(b)));
   }, [column, table, listed, filter.in, filter.notIn]);
-  const found = values.filter((v) => categoryOf(v).toLowerCase().includes(find.toLowerCase()));
-  const shown = found.slice(0, MAX_VALUES);
   const toggle = (value: Cell, on: boolean) => {
     const change = (list: Cell[], add: boolean) => (add ? [...list, value] : list.filter((v) => v !== value));
     onChange(only ? { column: name, in: change(only, on) } : { column: name, notIn: change(notIn, !on) });
   };
   return (
     <div className="plot-filter">
-      <div className="form-row"><b className="spacer">{name}</b><button aria-label={`Remove the filter on ${name}`} onClick={onRemove}>✕</button></div>
+      <button className="plot-remove" aria-label={`Remove the choice by ${words}`} title="Take all records again" onClick={onRemove}>✕</button>
       {!column && <div className="muted small">There is no such column.</div>}
       {listed ? (
-        <>
-          {values.length > 1 && (
-            <div className="form-row">
-              <button onClick={() => onChange({ column: name })}>all</button>
-              <button onClick={() => onChange({ column: name, in: [] })}>none</button>
-            </div>
-          )}
-          {values.length > MAX_VALUES && (
-            <input type="search" placeholder="find a value…" aria-label={`Find among the ${values.length} values of ${name}`} value={find} onChange={(e) => setFind(e.target.value)} />
-          )}
-          <div className="plot-values">
-            {shown.map((v) => <Check key={`${typeof v} ${v}`} label={categoryOf(v)} checked={only ? only.includes(v) : !notIn.includes(v)} onChange={(on) => toggle(v, on)} />)}
-            {found.length > shown.length && <div className="muted small">… {found.length - shown.length} more</div>}
-          </div>
-        </>
+        <ValueList
+          label={words} values={values.map((v) => ({ value: v, name: categoryOf(v), on: only ? only.includes(v) : !notIn.includes(v) }))}
+          toggle={toggle} all={() => onChange({ column: name })} none={() => onChange({ column: name, in: [] })}
+        />
       ) : (
         <div className="fields">
-          <NumberField label={`${name} minimum`} value={filter.min} onCommit={(min) => onChange({ ...filter, min })} />
-          <NumberField label={`${name} maximum`} value={filter.max} onCommit={(max) => onChange({ ...filter, max })} />
+          <NumberField label={`${words} minimum`} value={filter.min} onCommit={(min) => onChange({ ...filter, min })} />
+          <NumberField label={`${words} maximum`} value={filter.max} onCommit={(max) => onChange({ ...filter, max })} />
         </div>
       )}
     </div>
   );
 }
 
-function StyleEditor({ layer, colored, look, colors, onChange, onColor }: {
+function StyleEditor({ layer, colored, look, colors, onChange, onPaint, onColor }: {
   layer: Layer;
   /** The column that colors it. */
   colored: Column | undefined;
@@ -143,6 +90,8 @@ function StyleEditor({ layer, colored, look, colors, onChange, onColor }: {
   /** The categories' colors. */
   colors: Map<string, string> | undefined;
   onChange: (style: LayerStyle) => void;
+  /** A color for the layer, and for those of its name. */
+  onPaint: (color: string) => void;
   /** A color for a category, in all layers. */
   onColor: (name: string, color: string) => void;
 }) {
@@ -151,19 +100,19 @@ function StyleEditor({ layer, colored, look, colors, onChange, onColor }: {
   const stroked = mark === "line" || mark === "rule";
   return (
     <div className="fields">
-      {(!colored || look?.color !== undefined) && <Color label="Color" value={style.color ?? look?.color ?? "series-1"} onChange={(color) => set({ color })} />}
+      {(!colored || look?.color !== undefined) && <Color label="Color" value={style.color ?? look?.color ?? "series-1"} onChange={onPaint} />}
       {look?.categories?.map((name) => (
         <div key={name} className="field-inline">
           <Entry label={`Color of ${name}`} type="color" value={colors?.get(name)} onCommit={(color) => onColor(name, color)} /> {name}
         </div>
       ))}
       {colored?.type === "number" && <Choice label="Color ramp" value={style.ramp ?? "blue"} options={[...RAMPS]} onChange={(ramp) => set({ ramp: ramp as LayerStyle["ramp"] })} />}
-      <Field label="Opacity" type="range" min={0.05} max={1} step={0.05} value={style.opacity ?? look?.opacity ?? 1} onCommit={(v) => set({ opacity: Number(v) })} />
-      {(stroked || mark === "point") && <NumberField label="Line width" min={0} max={20} step={0.5} value={style.width} placeholder="auto" onCommit={(width) => set({ width })} />}
+      <Slider label="Opacity" min={0.05} max={1} step={0.05} value={style.opacity ?? look?.opacity ?? 1} onCommit={(opacity) => set({ opacity })} />
+      {(stroked || mark === "point") && <NumberField label="Line width" min={0} max={20} step={0.5} value={style.width} placeholder={String(look?.width ?? "auto")} onCommit={(width) => set({ width })} />}
       {stroked && <Choice label="Line" value={style.dash ?? "solid"} options={[...DASHES]} onChange={(dash) => set({ dash: dash as LayerStyle["dash"] })} />}
       {mark === "point" && (
         <>
-          <NumberField label="Marker size" min={1} max={2000} value={style.size} placeholder="auto" onCommit={(size) => set({ size })} />
+          <NumberField label="Marker size" min={1} max={44} value={style.size && diameterOf(style.size)} placeholder={look?.size === undefined ? "auto" : String(diameterOf(look.size))} onCommit={(size) => set({ size: size && areaOf(size) })} />
           {!layer.shape && <Choice label="Marker" value={style.shape ?? "circle"} options={[...SHAPES]} onChange={(shape) => set({ shape: shape as LayerStyle["shape"] })} />}
           <Check label="filled" name="Filled markers" checked={style.filled ?? true} onChange={(filled) => set({ filled })} />
         </>
@@ -173,26 +122,35 @@ function StyleEditor({ layer, colored, look, colors, onChange, onColor }: {
 }
 
 /** What a layer draws and how. */
-export function LayerEditor({ layer, made, samples, look, colors, kinds, onChange, onColor }: {
+export function LayerEditor({ layer, name, made, samples, look, colors, onChange, onPaint, onColor }: {
   layer: Layer;
+  /** What the lists of layers call it. */
+  name: string;
   made: LayerTable;
   samples: StreamSample[];
   look: Look | undefined;
   colors: Map<string, string> | undefined;
-  /** The kinds of prediction that a computed table can be made of. */
-  kinds: string[];
   onChange: Change;
+  onPaint: (color: string) => void;
   onColor: (name: string, color: string) => void;
 }) {
   const { table } = made;
   const sample = samples.find((s) => s.stream.source === layer.source);
   const observed = samples.filter((s) => observationsIn(s.tables) !== undefined && s.stream.source !== layer.source);
   const own = sample?.tables.find((t) => t.name === layer.table);
-  const columns: Option[] = table.columns.map((c) => ({ value: c.name, label: c.label && c.label !== c.name ? `${c.name} – ${c.label}` : c.name }));
+  const columns = columnNames(table);
   const named = (ref: string | undefined) => (ref === undefined ? undefined : (resolve(table, ref)?.name ?? (ref.startsWith("@") ? undefined : ref)));
-  const compares = layer.derive !== undefined && COMPARES.includes(layer.derive);
+  /** A column by its role where it has one, as views write it: so a choice taken back leaves nothing changed. */
+  const refTo = (name: string | undefined) => {
+    const column = table.columns.find((c) => c.name === name);
+    return column ? refOf(table, column) : name;
+  };
+  const { derive } = layer;
+  const compares = derive !== undefined && COMPARES.includes(derive);
+  const kinds = own ? kindsOf(own) : [];
   const options = layer.options ?? {};
-  const setOption = (patch: NonNullable<Layer["options"]>) => onChange({ options: { ...options, ...patch } });
+  // What is usual is not written.
+  const setOption = (patch: NonNullable<Layer["options"]>) => onChange({ options: optioned(layer, patch) });
 
   /** Another table: its axes are guessed, since the columns are others; the rest stays. */
   const draw = (from: StreamSample | undefined, name: string | undefined, derive?: Layer["derive"]) => {
@@ -208,74 +166,73 @@ export function LayerEditor({ layer, made, samples, look, colors, kinds, onChang
   };
 
   const { mark, stat } = layer;
+  /** The columns whose values have a line each. */
+  const apart = new Set(layer.lines.map(named));
   const x2 = !stat && (mark === "bar" || mark === "rule");
   const y2 = mark === "band" || (!stat && mark === "rule");
-  const upright = mark === "histogram" || (stat !== undefined && mark !== "heatmap" && resolve(table, layer.y)?.type !== "category");
-  const binned = upright && resolve(table, layer.x)?.type === "number";
   const axis = (label: string, key: "x" | "y" | "x2" | "y2") => (
-    <Choice label={label} value={named(layer[key])} none="–" options={columns} onChange={(v) => onChange({ [key]: v })} />
+    <Choice label={label} value={named(layer[key])} none="–" options={columns} onChange={(v) => onChange({ [key]: refTo(v) })} />
   );
   return (
-    <div className="plot-layer-body">
-      <div className="fields">
-        <Field label="Name" type="text" value={layer.name} placeholder={layer.table} onCommit={(name) => onChange({ name: name || undefined })} />
-        <Choice label="Messages of" value={layer.source} options={samples.map((s) => s.stream.source)} onChange={(source) => draw(samples.find((s) => s.stream.source === source), undefined)} />
-        <Choice label="Table" value={layer.table} options={(sample?.tables ?? []).map((t) => t.name)} onChange={(name) => draw(sample, name)} />
+    <div className="plot-layer-body" role="group" aria-label={name}>
+      <div className="fields plot-lines">
+        <Field label="Name in the legend" type="text" value={layer.name} placeholder={layer.table} onCommit={(name) => onChange({ name: name || undefined })} />
+        <Choice label="Data from" value={layer.source} options={samples.map((s) => s.stream.source)} onChange={(source) => draw(samples.find((s) => s.stream.source === source), undefined)} />
+        <Choice label="Records" value={layer.table} options={(sample?.tables ?? []).map((t) => ({ value: t.name, label: t.label === t.name ? t.name : `${t.label} (${t.name})` }))} onChange={(name) => draw(sample, name)} />
         <Choice
-          label="Computed" value={layer.derive} none="no: its rows as they are"
-          options={DERIVATIONS.map((d) => ({ value: d, label: COMPUTED[d] }))}
+          label="Compute" value={layer.derive} none="nothing: as they are"
+          options={DERIVATIONS.map((d) => ({ value: d, label: DERIVED_WORDS[d] }))}
           onChange={(derive) => draw(sample, layer.table, derive as Layer["derive"])}
         />
-        {compares && <Choice label="Observations of" value={layer.against} none="–" options={observed.map((s) => s.stream.source)} onChange={(against) => onChange({ against, againstType: observed.find((s) => s.stream.source === against)?.stream.type ?? undefined })} />}
-        {layer.derive && layer.derive !== "pairs" && kinds.length > 1 && (
-          <Choice label="Kind of prediction" value={options.kind} none="automatic" options={kinds} onChange={(kind) => setOption({ kind })} />
+        {compares && <Choice label="Compare with" value={layer.against} none="–" options={observed.map((s) => s.stream.source)} onChange={(against) => onChange({ against, againstType: observed.find((s) => s.stream.source === against)?.stream.type ?? undefined })} />}
+        {derive && derive !== "pairs" && kinds.length > 1 && (
+          <Choice label="Kind of prediction" value={options.kind} none={usually(usualKind(own!, derive) ?? "any")} options={kinds} onChange={(kind) => setOption({ kind })} />
         )}
         {layer.derive && !["pairs", "residuals"].includes(layer.derive) && own?.columns.some((c) => c.role === "candidate") && (
-          <Check label="one ensemble per candidate" checked={options.pool === false} onChange={(each) => setOption({ pool: !each })} />
+          <Check label="One ensemble for each candidate" checked={options.pool === false} onChange={(each) => setOption({ pool: each ? false : undefined })} />
         )}
         {compares && (
           <>
             <Choice
-              label="Compared" value={options.phase} none="automatic"
-              options={[{ value: "forecast", label: "forecasts only" }, { value: "fit", label: "fits only" }, { value: "either", label: "forecasts, or else fits" }, { value: "all", label: "both" }]}
+              label="Compare" value={options.phase === usualPhase(derive) ? undefined : options.phase} none={usually(PHASE_WORDS[usualPhase(derive)])}
+              options={Object.entries(PHASE_WORDS).filter(([value]) => value !== usualPhase(derive)).map(([value, label]) => ({ value, label }))}
               onChange={(phase) => setOption({ phase: phase as NonNullable<Layer["options"]>["phase"] })}
             />
-            <Check label="only observations up to the cursor" checked={options.knownOnly ?? false} onChange={(knownOnly) => setOption({ knownOnly })} />
+            <Check label="only observations up to the cursor" checked={options.knownOnly ?? false} onChange={(on) => setOption({ knownOnly: on || undefined })} />
           </>
         )}
-        {layer.derive === "ensemble" && <Check label="only the latest forecast of each" checked={options.latest ?? false} onChange={(latest) => setOption({ latest })} />}
-        {layer.derive === "pairs" && <NumberField label="Parameters paired" min={2} max={8} step={1} value={options.parameters ?? 4} onCommit={(parameters) => setOption({ parameters })} />}
+        {layer.derive === "ensemble" && <Check label="only the latest forecast of each" checked={options.latest ?? false} onChange={(on) => setOption({ latest: on || undefined })} />}
+        {layer.derive === "pairs" && <NumberField label="Parameters paired" min={2} max={8} step={1} value={options.parameters ?? PAIRED} onCommit={(parameters) => setOption({ parameters: parameters === PAIRED ? undefined : parameters })} />}
         <Ticks scope={layer.ticks} onChange={(ticks) => onChange({ ticks })} />
       </div>
-      <h4>Drawing</h4>
-      <div className="fields">
-        <Choice label="Mark" value={layer.mark} options={[...MARKS]} onChange={(mark) => onChange({ mark: mark as Layer["mark"] })} />
-        {axis("X", "x")}
-        {x2 && axis("X end", "x2")}
-        {layer.mark !== "histogram" && axis("Y", "y")}
-        {y2 && axis("Y end", "y2")}
-        <Choice label="Color by" value={named(layer.color)} none="one color" options={columns} onChange={(color) => onChange({ color })} />
-        {layer.mark === "point" && <Choice label="Shape by" value={named(layer.shape)} none="one shape" options={columns} onChange={(shape) => onChange({ shape })} />}
+      <h4>How it is shown</h4>
+      <div className="fields plot-lines">
+        <Choice label="Mark" value={layer.mark} options={MARKS.map((m) => ({ value: m, label: MARK_WORDS[m] }))} onChange={(mark) => onChange({ mark: mark as Layer["mark"] })} />
+        {axis("Across (X)", "x")}
+        {x2 && axis("X to", "x2")}
+        {layer.mark !== "histogram" && axis("Up (Y)", "y")}
+        {y2 && axis("Y to", "y2")}
+        <Choice label="Color by" value={named(layer.color)} none="one color" options={columns} onChange={(color) => onChange({ color: refTo(color) })} />
+        {layer.mark === "point" && <Choice label="Shape by" value={named(layer.shape)} none="one shape" options={columns} onChange={(shape) => onChange({ shape: refTo(shape) })} />}
         {mark !== "histogram" && mark !== "band" && (
-          <Choice label={mark === "heatmap" ? "Statistic of the color" : "Statistic"} value={layer.stat} none="none: every row" options={[...STATS]} onChange={(stat) => onChange({ stat: stat as Layer["stat"] })} />
+          <Choice label={mark === "heatmap" ? "Several records in one cell" : "Combine records by"} value={layer.stat} none={mark === "heatmap" ? "draw each, the last on top" : "no: draw each"} options={STATS.map((s) => ({ value: s, label: STAT_WORDS[s] }))} onChange={(stat) => onChange({ stat: stat as Layer["stat"] })} />
         )}
-        {binned && (
-          <NumberField label="Bins of X" min={1} max={500} step={1} value={layer.bins} placeholder={mark === "histogram" ? String(DEFAULT_BINS) : "none"} onCommit={(bins) => onChange({ bins })} />
+        {(layer.bins !== undefined || takesBins(layer, table)) && (
+          <NumberField label="Bins" min={1} max={500} step={1} value={layer.bins} placeholder={mark === "histogram" ? String(DEFAULT_BINS) : "none"} onCommit={(bins) => onChange({ bins })} />
         )}
       </div>
       {(layer.mark === "line" || layer.mark === "band") && (
         <details>
-          <summary>One {layer.mark} for each: {layer.lines.map(named).filter(Boolean).join(", ") || "color only"}</summary>
+          <summary>A separate {layer.mark} for each: {table.columns.filter((c) => apart.has(c.name)).map((c) => columnWords(table, c)).join(", ") || "color only"}</summary>
           <div className="plot-values">
-            {table.columns.map((c) => {
-              const on = layer.lines.some((ref) => named(ref) === c.name);
-              const others = layer.lines.flatMap((ref) => named(ref) ?? []).filter((n) => n !== c.name);
-              return <Check key={c.name} label={c.name} name={`One line for each ${c.name}`} checked={on} onChange={(add) => onChange({ lines: add ? [...others, c.name] : others })} />;
+            {columns.map(({ value, label }) => {
+              const others = layer.lines.filter((ref) => named(ref) !== value);
+              return <Check key={value} label={label} name={`A separate ${layer.mark} for each ${label}`} checked={apart.has(value)} onChange={(add) => onChange({ lines: add ? [...others, refTo(value)!] : others })} />;
             })}
           </div>
         </details>
       )}
-      <h4>Rows</h4>
+      <h4>Only some records</h4>
       {layer.filters.map((filter, i) => (
         <FilterEditor
           key={`${filter.column} ${i}`} filter={filter} column={resolve(table, filter.column)} table={table}
@@ -283,9 +240,9 @@ export function LayerEditor({ layer, made, samples, look, colors, kinds, onChang
           onRemove={() => onChange({ filters: layer.filters.filter((_, n) => n !== i) })}
         />
       ))}
-      <Choice label="Add a filter" value={undefined} none="all rows" options={columns} onChange={(column) => column && onChange({ filters: [...layer.filters, { column }] })} />
+      <Choice label="Choose by" value={undefined} none="choose a column…" options={columns} onChange={(column) => column && onChange({ filters: [...layer.filters, { column: refTo(column)! }] })} />
       <h4>Look</h4>
-      <StyleEditor layer={layer} colored={resolve(table, layer.color)} look={look} colors={colors} onChange={(style) => onChange({ style })} onColor={onColor} />
+      <StyleEditor layer={layer} colored={resolve(table, layer.color)} look={look} colors={colors} onChange={(style) => onChange({ style })} onPaint={onPaint} onColor={onColor} />
     </div>
   );
 }

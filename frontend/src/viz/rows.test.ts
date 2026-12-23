@@ -18,7 +18,7 @@ describe("a layer's rows", () => {
   it("takes columns by name or by role, and leaves out rows without a place, saying so", () => {
     const made = make({ color: "@variable" });
     expect(made.rows.map((r) => [r.x, r.y, r.c])).toEqual([[0, 1, "x"], [0, 3, "x"], [1, -5, "x"]]);
-    expect(made.notes.join()).toContain("1 row has no value");
+    expect(made.notes.join()).toContain("1 record has no value");
   });
 
   it("filters before it aggregates", () => {
@@ -59,7 +59,7 @@ describe("a layer's rows", () => {
   it("leaves out what a log axis cannot show, and says so", () => {
     const made = make({}, {}, { y: true });
     expect(made.rows).toHaveLength(2);
-    expect(made.notes.join()).toContain("1 row is not above 0");
+    expect(made.notes.join()).toContain("1 record is not above 0");
   });
 
   it("names the entity a mark stands for: the candidate, else the draw, else the series", () => {

@@ -1,8 +1,8 @@
 // Ready-made plots. A view is plain data: what a table must hold to be offered, and a plot whose
 // layers name the streams `$main` and `$observations` and the columns by role. To add one, append it.
-import { newLayer, newPlot, type Derivation, type Layer, type LayerStyle, type PlotDoc } from "./doc";
+import { newLayer, newPlot, type ColumnRef, type Derivation, type Layer, type LayerStyle, type PlotDoc } from "./doc";
 import { COMPARES } from "./layers";
-import { columnWith, TICK, type StreamIndex, type Table } from "./table";
+import { columnWith, mostAlike, TICK, type StreamIndex, type Table } from "./table";
 import type { Holds, Role } from "./types/spec";
 
 export const GROUPS = [
@@ -31,7 +31,10 @@ export interface ViewSpec {
 }
 
 const MEMBERS: Role[] = ["candidate", "draw", "quantile"];
-const TRAJECTORY = ["@candidate", "@draw", "@series", "@quantile", "@kind", "tick"];
+/** What tells the lines of forecasts apart, also where all are in one panel. */
+export const TRAJECTORY = ["@candidate", "@draw", "@series", "@variable", "@quantile", "@kind", TICK];
+/** What tells the lines of an ensemble apart. */
+const OF_ENSEMBLE = ["@series", "@variable", "@candidate", TICK];
 /** Differences are no values of the variable. */
 const NO_RESIDUALS = { filters: [{ column: "@kind", notIn: ["residual"] }] };
 const ALL = { kind: "all" } as const;
@@ -49,7 +52,7 @@ export const VIEWS: ViewSpec[] = [
     id: "observations", title: "Observations over time", group: "Data", holds: "observations",
     about: "What was measured, by series; censored values are drawn at their limit, or in the middle of their interval.",
     layers: [
-      { mark: "line", name: "observed", ticks: UPTO, x: "@time", y: "@shown", color: "@series", lines: ["@series"], style: { opacity: 0.5 } },
+      { mark: "line", name: "observed", ticks: UPTO, x: "@time", y: "@shown", color: "@series", lines: ["@series", "@variable"], style: { opacity: 0.5 } },
       { mark: "point", name: "observed", ticks: UPTO, x: "@time", y: "@shown", color: "@series", shape: "@censoring" },
     ],
     plot: PER_VARIABLE,
@@ -68,7 +71,7 @@ export const VIEWS: ViewSpec[] = [
     id: "history", title: "Forecasts over ticks", group: "Forecasts", overTicks: true, holds: "predictions", needs: ["time", "value", "issued"], observations: "used",
     about: "How the median forecast moved as data came in, colored by when it was issued.",
     layers: [
-      { derive: "center", mark: "line", name: "median forecast", ticks: UPTO, x: "time", y: "median", color: "issued_at", lines: ["tick", "series"] },
+      { derive: "center", mark: "line", name: "median forecast", ticks: UPTO, x: "time", y: "median", color: "@issued", lines: OF_ENSEMBLE },
       OBSERVED,
     ],
     plot: PER_VARIABLE,
@@ -77,8 +80,8 @@ export const VIEWS: ViewSpec[] = [
     id: "revisions", title: "Revisions of a forecast", group: "Forecasts", overTicks: true, holds: "predictions", needs: ["time", "value", "issued"],
     about: "The median forecast of the same moment, against when it was issued: flat lines are settled forecasts.",
     layers: [
-      { derive: "center", mark: "line", name: "median forecast", ticks: UPTO, x: "issued_at", y: "median", color: "time", lines: ["time", "series"] },
-      { derive: "center", mark: "point", name: "median forecast", ticks: UPTO, x: "issued_at", y: "median", color: "time", style: { size: 20 } },
+      { derive: "center", mark: "line", name: "median forecast", ticks: UPTO, x: "issued_at", y: "median", color: "@time", lines: ["@time", "@series", "@variable", "@candidate"] },
+      { derive: "center", mark: "point", name: "median forecast", ticks: UPTO, x: "issued_at", y: "median", color: "@time", style: { size: 20 } },
     ],
     plot: PER_VARIABLE,
   },
@@ -86,8 +89,8 @@ export const VIEWS: ViewSpec[] = [
     id: "intervals", title: "Forecast intervals", group: "Uncertainty", holds: "predictions", needs: ["time", "value"], any: MEMBERS, observations: "used",
     about: "The central intervals of the ensemble at the cursor, its median, and the observations known by then.",
     layers: [
-      { derive: "intervals", mark: "band", x: "time", y: "lower", y2: "upper", lines: ["level", "series", "@candidate"] },
-      { derive: "center", mark: "line", name: "median", x: "time", y: "median", lines: ["series", "@candidate"] },
+      { derive: "intervals", mark: "band", x: "time", y: "lower", y2: "upper", lines: ["level", ...OF_ENSEMBLE] },
+      { derive: "center", mark: "line", name: "median", x: "time", y: "median", lines: OF_ENSEMBLE },
       ISSUE,
       OBSERVED,
     ],
@@ -103,8 +106,8 @@ export const VIEWS: ViewSpec[] = [
     id: "coverage", title: "Calibration: coverage", group: "Uncertainty", holds: "predictions", needs: ["time", "value"], any: MEMBERS, observations: "needed",
     about: "The share of observations inside each interval against what it claims: below the diagonal is overconfident.",
     layers: [
-      { derive: "coverage", mark: "line", ticks: ALL, x: "level", y: "covered", color: "variable", lines: ["variable", "@candidate"] },
-      { derive: "coverage", mark: "point", ticks: ALL, x: "level", y: "covered", color: "variable" },
+      { derive: "coverage", mark: "line", ticks: ALL, x: "level", y: "covered", color: "@variable", lines: ["@variable", "@candidate"] },
+      { derive: "coverage", mark: "point", ticks: ALL, x: "level", y: "covered", color: "@variable" },
     ],
     plot: { ...DIAGONAL, x: { min: 0, max: 100 }, y: { min: 0, max: 100 } },
   },
@@ -189,7 +192,7 @@ export const VIEWS: ViewSpec[] = [
     id: "score-ticks", title: "Scores over ticks", group: "Assessment", overTicks: true, holds: "scores", needs: ["metric", "value"],
     about: "Whether the assessment improves: a panel per metric.",
     layers: [
-      { mark: "line", ticks: UPTO, x: "tick", y: "@value", color: "@variable", lines: ["@series", "@variable"] },
+      { mark: "line", ticks: UPTO, x: "tick", y: "@value", color: "@variable", lines: ["@series", "@variable", "@metric"] },
       { mark: "point", ticks: UPTO, x: "tick", y: "@value", color: "@variable", shape: "@series", style: { size: 30 } },
     ],
     plot: { facet: { wrap: "@metric" }, freeY: true },
@@ -198,7 +201,7 @@ export const VIEWS: ViewSpec[] = [
     id: "estimates", title: "Estimated states", group: "States", holds: "estimates", needs: ["time", "value"], observations: "used",
     about: "The state estimates so far, by what they are based on, with the observations.",
     layers: [
-      { mark: "line", name: "estimated", ticks: UPTO, x: "@time", y: "@value", lines: ["@series"], style: { color: "muted", opacity: 0.5 } },
+      { mark: "line", name: "estimated", ticks: UPTO, x: "@time", y: "@value", lines: ["@series", "@variable"], style: { color: "muted", opacity: 0.5 } },
       { ...OBSERVED, style: { color: "ink", size: 90, filled: false } },
       { mark: "point", ticks: UPTO, x: "@time", y: "@value", color: "@basis", style: { size: 30 } },
     ],
@@ -217,7 +220,7 @@ export const VIEWS: ViewSpec[] = [
     id: "numbers", title: "Numbers over ticks", group: "Any message", holds: "numbers",
     about: "Every number that the messages carry one of, a panel each.",
     layers: [
-      { mark: "line", ticks: UPTO, x: "tick", y: "value" },
+      { mark: "line", ticks: UPTO, x: "tick", y: "value", lines: ["field"] },
       { mark: "point", ticks: UPTO, x: "tick", y: "value", style: { size: 20 } },
     ],
     plot: { facet: { wrap: "field" }, freeY: true },
@@ -281,10 +284,13 @@ const idOf = (i: number) => `layer-${i + 1}`;
 
 const viewOf = (plot: PlotDoc) => VIEWS.find((v) => v.id === plot.view);
 
-/** An id that no layer of the plot has, nor one its view came with. */
-export function nextId(plot: PlotDoc): string {
-  const used = plot.layers.map((layer) => Number(/^layer-(\d+)$/.exec(layer.id)?.[1] ?? 0));
-  return idOf(Math.max(viewOf(plot)?.layers.length ?? 0, ...used));
+/** Whether a view chose what the axes show. */
+export const fromView = (plot: PlotDoc) => viewOf(plot) !== undefined;
+
+/** An id that no layer of the plot has, nor one it was opened with. */
+export function nextId(plot: PlotDoc, original?: PlotDoc): string {
+  const used = [...plot.layers, ...(original?.layers ?? [])].map((layer) => Number(/^layer-(\d+)$/.exec(layer.id)?.[1] ?? 0));
+  return idOf(Math.max(0, ...used));
 }
 
 const againstOf = ({ source, type }: { source: string; type: string | null }) => ({ against: source, againstType: type ?? undefined });
@@ -302,13 +308,42 @@ export function plotOf({ view, source, type, table, observations }: Offer): Plot
   return newPlot({ ...structuredClone(view.plot ?? {}), view: view.id, title: view.title, layers: structuredClone(layers) });
 }
 
+/** Whether each message goes on where the last one ended, and so makes one line with it; forecasts start again. `names`: the columns that tell lines apart. */
+export function goesOn(table: Table, names: string[]): boolean {
+  if (table.holds === "observations" || table.holds === "estimates") return true;
+  return columnWith(table, "issued") === undefined && mostAlike(table, [TICK, ...names]) <= 1;
+}
+
+/** Columns that say what is measured where the type of a message does, besides the variable. */
+const MEASURED: Role[] = ["parameter", "metric"];
+
+/**
+ * What tells the lines of a table apart when it is drawn over a column: members, series and kinds,
+ * then other categories as long as several values share a place. `parted`: no line has two at one.
+ */
+export function linesOver(table: Table, x: string): { lines: ColumnRef[]; parted: boolean } {
+  const lines: ColumnRef[] = [...TRAJECTORY, ...MEASURED.flatMap((role) => (columnWith(table, role) === undefined ? [] : [`@${role}`]))];
+  const names = [TICK, x, ...lines.flatMap((ref) => (ref.startsWith("@") ? (columnWith(table, ref.slice(1) as Role) ?? []) : []))];
+  let alike = mostAlike(table, names);
+  for (const { name, type, role } of table.columns) {
+    if (alike <= 1) break;
+    if (type !== "category" || role !== undefined) continue;
+    const next = mostAlike(table, [...names, name]);
+    if (next >= alike) continue;
+    alike = next;
+    names.push(name);
+    lines.push(name);
+  }
+  return { lines, parted: alike <= 1 };
+}
+
 const LAYER_OF: Record<Derivation, Partial<Layer> & Pick<Layer, "mark">> = {
-  intervals: { mark: "band", x: "time", y: "lower", y2: "upper", lines: ["level", "series", "@candidate"] },
-  center: { mark: "line", x: "time", y: "median", lines: ["series", "@candidate"] },
+  intervals: { mark: "band", x: "time", y: "lower", y2: "upper", lines: ["level", ...OF_ENSEMBLE] },
+  center: { mark: "line", x: "time", y: "median", lines: OF_ENSEMBLE },
   residuals: { mark: "point", x: "time", y: "residual", color: "phase", ticks: ALL },
   ensemble: { mark: "point", x: "time", y: "error", color: "phase", ticks: ALL, options: { phase: "all" } },
   pit: { mark: "bar", x: "from", x2: "to", y: "density", color: "@candidate", ticks: ALL },
-  coverage: { mark: "line", x: "level", y: "covered", color: "variable", lines: ["variable", "@candidate"], ticks: ALL },
+  coverage: { mark: "line", x: "level", y: "covered", color: "@variable", lines: ["@variable", "@candidate"], ticks: ALL },
   pairs: { mark: "point", x: "x", y: "y" },
 };
 
@@ -322,8 +357,9 @@ export function layerFor({ stream }: StreamSample, table: Table, derive?: Deriva
   const time = columnWith(table, "time");
   const value = columnWith(table, "shown") ?? columnWith(table, "value");
   if (time !== undefined && value !== undefined) {
-    const lines = (["candidate", "draw", "series", "variable"] as Role[]).flatMap((role) => columnWith(table, role) ?? []);
-    return newLayer({ ...from, mark: "line", x: time, y: value, color: columnWith(table, "series"), lines });
+    const { lines, parted } = linesOver(table, time);
+    const there = lines.filter((ref) => !ref.startsWith("@") || columnWith(table, ref.slice(1) as Role) !== undefined);
+    return newLayer({ ...from, mark: parted ? "line" : "point", x: time, y: value, color: columnWith(table, "series"), lines: parted ? there : [] });
   }
   const number = value ?? table.columns.find((c) => c.type === "number" && c.name !== TICK)?.name;
   if (number !== undefined) return newLayer({ ...from, mark: "point", ticks: UPTO, x: TICK, y: number });
@@ -343,7 +379,20 @@ export function sampleIdx({ idx, bytes }: StreamIndex): number[] {
   return [...new Set([Math.min(first, late), Math.max(first, late)])].map((i) => idx[i]);
 }
 
-/** The style a layer has when none is chosen: that of the view it came with. */
-export function usualStyle(plot: PlotDoc, layer: Layer): LayerStyle {
-  return structuredClone(viewOf(plot)?.layers.find((_, i) => idOf(i) === layer.id)?.style ?? {});
+/** The plot as its view made it, for one kept without its original. */
+export function builtIn(plot: PlotDoc): PlotDoc | undefined {
+  const view = viewOf(plot);
+  const ofView = (observations: boolean) =>
+    plot.layers.find((layer) => view?.layers.some((template, i) => idOf(i) === layer.id && (template.of === "$observations") === observations));
+  const [main, observed, compares] = [ofView(false), ofView(true), plot.layers.find((layer) => layer.against !== undefined)];
+  if (!view || !main) return undefined;
+  const observations = observed
+    ? { source: observed.source, type: observed.type ?? null, table: observed.table }
+    : compares && { source: compares.against!, type: compares.againstType ?? null, table: "" };
+  return plotOf({ view, source: main.source, type: main.type ?? null, table: main.table, observations });
+}
+
+/** The style a layer has when none is chosen: that it was opened with. */
+export function usualStyle(original: PlotDoc | undefined, layer: Layer): LayerStyle {
+  return structuredClone(original?.layers.find((l) => l.id === layer.id)?.style ?? {});
 }

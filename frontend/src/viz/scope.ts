@@ -50,18 +50,3 @@ export function selectTicks(ticks: Array<number | null>, scope: Scope, cursor: n
       return every;
   }
 }
-
-export function scopeLabel(scope: Scope): string {
-  switch (scope.kind) {
-    case "cursor":
-      return "at cursor";
-    case "upto":
-      return "up to cursor";
-    case "last":
-      return `last ${scope.n} messages`;
-    case "ticks":
-      return `ticks ${scope.expr}`;
-    case "all":
-      return "all ticks";
-  }
-}

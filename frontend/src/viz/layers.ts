@@ -26,12 +26,40 @@ export const LAYER_BYTES = 32 * 1024 * 1024;
 /** Derivations that compare predictions with observations. */
 export const COMPARES: Derivation[] = ["residuals", "ensemble", "pit", "coverage"];
 
-/** The layer's stream: of its source or, in another run, the only one of its type. */
-export function streamOf(layer: Pick<Layer, "source" | "type">, streams: StreamIndex[]): StreamIndex | undefined {
-  const named = streams.find((s) => s.source === layer.source);
-  if (named) return named;
-  const alike = streams.filter((s) => layer.type !== undefined && s.type === layer.type);
-  return alike.length === 1 ? alike[0] : undefined;
+/** The stream that a source of a plot stands for, given the type of its messages. */
+export type StreamOf = (source: string, type?: string) => StreamIndex | undefined;
+
+/** The sources of a plot with the types of their messages, those of visible layers first. */
+export function sourcesOf({ layers }: Pick<PlotDoc, "layers">): { all: Array<{ source: string; type?: string }>; typeOf: (source: string, type?: string) => string | undefined } {
+  const all = [...layers.filter((l) => !l.hidden), ...layers.filter((l) => l.hidden)]
+    .flatMap((l) => [{ source: l.source, type: l.type }, ...(l.against ? [{ source: l.against, type: l.againstType }] : [])]);
+  // A source without a type is that of the same name with one.
+  const typed = new Map<string, string>();
+  for (const { source, type } of all) if (type !== undefined && !typed.has(source)) typed.set(source, type);
+  return { all, typeOf: (source, type) => type ?? typed.get(source) };
+}
+
+/**
+ * Finds the streams that the sources of a plot stand for: that of the same name or, in another run,
+ * the only one of its type that no other source has. So layers of two modules never draw the same
+ * messages. A name can stand for two types, since the plot may come from another run.
+ */
+export function streamsOf(plot: Pick<PlotDoc, "layers">, streams: StreamIndex[]): StreamOf {
+  const { all, typeOf } = sourcesOf(plot);
+  const idOf = (source: string, type: string | undefined) => JSON.stringify([source, typeOf(source, type)]);
+  const wanted = new Map(all.map(({ source, type }) => [idOf(source, type), { source, type: typeOf(source, type) }]));
+  const found = new Map<string, StreamIndex>();
+  for (const [id, { source, type }] of wanted) {
+    const named = streams.find((s) => s.source === source);
+    if (named && (type === undefined || named.type === null || named.type === type)) found.set(id, named);
+  }
+  for (const [id, { type }] of wanted) {
+    if (found.has(id) || type === undefined) continue;
+    const taken = new Set(found.values());
+    const alike = streams.filter((s) => s.type === type && !taken.has(s));
+    if (alike.length === 1) found.set(id, alike[0]);
+  }
+  return (source, type) => found.get(idOf(source, type));
 }
 
 export interface Needs {
@@ -55,12 +83,12 @@ function fitting(stream: StreamIndex, positions: number[]): { at: number[]; left
 }
 
 /** The messages a layer is made of. */
-export function needsOf(layer: Layer, streams: StreamIndex[], cursor: number | null): Needs {
-  const stream = streamOf(layer, streams);
+export function needsOf(layer: Layer, streamOf: StreamOf, cursor: number | null): Needs {
+  const stream = streamOf(layer.source, layer.type);
   if (!stream || layer.hidden) return { stream, at: [], left: 0 };
   const needs = { stream, ...fitting(stream, selectTicks(stream.ticks, layer.ticks, cursor)) };
   const compares = layer.derive !== undefined && COMPARES.includes(layer.derive);
-  const observed = compares && layer.against ? streamOf({ source: layer.against, type: layer.againstType }, streams) : undefined;
+  const observed = compares && layer.against ? streamOf(layer.against, layer.againstType) : undefined;
   if (!observed) return needs;
   const { at, left } = fitting(observed, observed.idx.map((_, i) => i));
   return { ...needs, against: { stream: observed, idx: at.map((i) => observed.idx[i]), left } };
@@ -122,10 +150,13 @@ function derive(layer: Layer, table: Table, observations: Table | undefined, cur
   }
 }
 
-function layerTable(layer: Layer, data: RunData, cursor: number | null): LayerTable {
+function layerTable(layer: Layer, data: RunData, streamOf: StreamOf, cursor: number | null): LayerTable {
   if (layer.hidden) return { table: EMPTY, notes: [] };
-  const { stream, at, left, against } = needsOf(layer, data.streams, cursor);
-  if (!stream) return { table: EMPTY, notes: [`This run has no messages of ${layer.source}.`] };
+  const { stream, at, left, against } = needsOf(layer, streamOf, cursor);
+  if (!stream) {
+    const other = data.streams.some((s) => s.source === layer.source);
+    return { table: EMPTY, notes: [other ? `The messages of ${layer.source} are not of the type ${layer.type}.` : `This run has no messages of ${layer.source}.`] };
+  }
   const load = (idx: number[]) => idx.flatMap((i) => data.message(i) ?? []);
   const messages = load(at.map((i) => stream.idx[i]));
   const observed = against ? load(against.idx) : [];
@@ -161,5 +192,6 @@ function layerTable(layer: Layer, data: RunData, cursor: number | null): LayerTa
 
 export function layerTables(plot: PlotDoc, data: RunData, cursor: number | null): LayerTable[] {
   round += 1;
-  return plot.layers.map((layer) => layerTable(layer, data, cursor));
+  const streamOf = streamsOf(plot, data.streams);
+  return plot.layers.map((layer) => layerTable(layer, data, streamOf, cursor));
 }

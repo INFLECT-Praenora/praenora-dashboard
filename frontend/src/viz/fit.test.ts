@@ -38,6 +38,14 @@ describe("fitting the panels of a plot to its room", () => {
     expect(after.height).toBeGreaterThan(size.height - 24 * compiled.panels!.lines - 1);
   });
 
+  it("cuts a title that is longer than its axis, which would be drawn over others or beyond the edge", async () => {
+    const titled = (title: string, wrap?: string) => fitted(newPlot({ layers: [layer()], facet: wrap ? { wrap } : {}, y: { title }, freeY: true }), { width: 120, height: 60 });
+    for (const wrap of [undefined, "variable"]) {
+      const [long, short] = [await titled("a title that says much more than there is room for along the axis", wrap), await titled("short", wrap)];
+      expect(long.after.height, wrap).toBeLessThanOrEqual(short.after.height + 30);
+    }
+  });
+
   it("keeps panels large enough to read, and a chosen height", async () => {
     const plot = newPlot({ layers: [layer()], facet: { wrap: "variable" } });
     const small = await fitted(plot, { width: 60, height: 60 });

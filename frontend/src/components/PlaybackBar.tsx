@@ -34,6 +34,7 @@ export function PlaybackBar() {
       const target = e.target as HTMLElement;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
       if (e.key === " ") {
+        if (target.closest("button, summary, a")) return; // Space presses it
         e.preventDefault();
         if (useStore.getState().cursor.mode === "playing") pause();
         else play();

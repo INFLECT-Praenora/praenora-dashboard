@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { message, messagesOf, RUNS } from "./__fixtures__/runs";
-import { center, coverage, ensemble, intervals, pairs, pit, residuals, type Derived } from "./compare";
+import { candidatesApart, center, coverage, ensemble, intervals, kindsOf, levelsOf, pairs, pit, residuals, type Derived } from "./compare";
 import { tablesOf, type Cell, type Message, type Table } from "./table";
 
 type Fields = Record<string, Cell>;
@@ -224,6 +224,84 @@ describe("intervals", () => {
     expect(center(predictions(predictionSet(0, 0, rows))).table.rows[0]).toMatchObject({ time: 0, median: 5 });
   });
 
+  const drawn = (derived: Derived) => [...new Set(derived.table.rows.map((r) => r.level))];
+  const quantiles = (levels: number[]) => predictions(predictionSet(0, 0, levels.map((quantile) => ({ time: 1, value: quantile, quantile, prediction_kind: "quantile" }))));
+
+  it("tells very wide and very narrow levels of a module apart", () => {
+    expect(drawn(intervals(quantiles([0.0001, 0.0005, 0.4975, 0.5025, 0.9995, 0.9999]))).sort()).toEqual([0.5, 99.9, 99.98]);
+  });
+
+  it("says where a level is not drawn when it is elsewhere", () => {
+    // 19 members up to time 10, of which 5 go on to time 20.
+    const rows = Array.from({ length: 19 }, (_, draw) => (draw < 5 ? [0, 10, 20] : [0, 10]).map((time) => ({ time, value: draw, draw }))).flat();
+    const found = intervals(predictions(predictionSet(0, 0, rows)));
+    expect(new Set(found.table.rows.filter((r) => r.level === 90).map((r) => r.time))).toEqual(new Set([0, 10]));
+    expect(said(found)).toContain("A 90% interval takes 19 members: it is not drawn at times that have fewer.");
+  });
+
+  it("says when the kind asked for is not there, and which stands for it", () => {
+    const p = predictions(predictionSet(0, 0, flat([1, 2, 3])));
+    const o = observations(batch(1, [{ time: 5, value: 1 }]));
+    const missed = "There are no predictions of kind latent_mean: uses observation.";
+    const options = { kind: "latent_mean" };
+    for (const found of [intervals(p, options), center(p, options), residuals(p, o, options), pit(p, o, options)]) expect(found.notes).toContain(missed);
+    for (const found of [intervals(p), center(p, { kind: "observation" })]) expect(said(found)).not.toContain("There are no");
+    expect(said(intervals(predictions(predictionSet(0, 0, [])), options))).not.toContain("undefined");
+  });
+
+  it("draws the levels asked for", () => {
+    const p = predictions(predictionSet(0, 0, flat(Array.from({ length: 19 }, (_, i) => i))));
+    expect(drawn(intervals(p, { levels: [80] }))).toEqual([80]);
+    expect(drawn(intervals(p, { levels: [] }))).toEqual([]);
+  });
+
+  it("draws of a module's quantiles the levels asked for, and says which it did not give", () => {
+    const p = quantiles([0.05, 0.25, 0.75, 0.95]);
+    expect(drawn(intervals(p))).toEqual([90, 50]);
+    const some = intervals(p, { levels: [80, 90] });
+    expect(drawn(some)).toEqual([90]);
+    expect(said(some)).toContain("The module gave no quantiles for an 80% interval.");
+  });
+
+  it("tells which levels there can be, and why not", () => {
+    const p = predictions(predictionSet(0, 0, flat(Array.from({ length: 19 }, (_, i) => i))));
+    expect(levelsOf(p).map((l) => [l.level, l.on, l.lacks])).toEqual([
+      [50, true, undefined], [80, false, undefined], [90, true, undefined],
+      [95, false, "takes 39 members, there are 19"], [99, false, "takes 199 members, there are 19"],
+    ]);
+    expect(levelsOf(p, { levels: [60] }).filter((l) => l.on).map((l) => l.level)).toEqual([60]);
+    expect(levelsOf(quantiles([0.05, 0.25, 0.75, 0.95])).map((l) => [l.level, l.on])).toEqual([[50, true], [90, true]]);
+  });
+
+  it("tells what there can be by the members of what is drawn, where that is known", () => {
+    const p = predictions(predictionSet(0, 0, flat(Array.from({ length: 40 }, (_, i) => i))));
+    expect(levelsOf(p).find((l) => l.level === 95)?.lacks).toBeUndefined();
+    expect(levelsOf(p, {}, 36).find((l) => l.level === 95)?.lacks).toBe("takes 39 members, there are 36");
+  });
+
+  it("reads a table once for what it can have, however often the settings ask", () => {
+    let read = 0;
+    const p = predictions(predictionSet(0, 0, ["a", "b"].flatMap((c) => flat([1, 2, 3], { "x-candidate": c }))));
+    const watched = { ...p, get rows() { read += 1; return p.rows; } };
+    levelsOf(watched);
+    candidatesApart(watched);
+    kindsOf(watched);
+    const once = read;
+    levelsOf(watched, { levels: [80] });
+    candidatesApart(watched, { levels: [80] });
+    kindsOf(watched);
+    expect(read).toBe(once);
+    expect(levelsOf(watched, { kind: "state" }).length).toBeGreaterThan(0);
+  });
+
+  it("tells whether each candidate can have an ensemble of its own", () => {
+    const of = (draws: number) => predictions(predictionSet(0, 0, ["a", "b"].flatMap((c) => flat(Array(draws).fill(1), { "x-candidate": c }))));
+    expect(candidatesApart(of(3))).toEqual({});
+    expect(candidatesApart(of(2))).toEqual({ lacks: "each candidate has 2 draws, an ensemble takes 3" });
+    expect(candidatesApart(predictions(predictionSet(0, 0, flat([1, 2, 3]))))).toBeUndefined();
+    expect(candidatesApart(quantiles([0.25, 0.75]))).toBeUndefined();
+  });
+
   it("pools candidates and draws, or keeps candidates apart", () => {
     const rows = [...flat([1, 2, 3], { "x-candidate": "a" }), ...flat([11, 12, 13], { "x-candidate": "b" })];
     const p = predictions(predictionSet(0, 0, rows));
@@ -310,6 +388,17 @@ describe("calibration", () => {
       expect(said(found)).toContain("1 observation, counted once for each candidate");
     }
     expect(pit(p, o).table.rows[0].candidate).toBeUndefined();
+  });
+
+  it("says that fits do not test calibration", () => {
+    const p = predictions(predictionSet(5, 5, flat([1, 2, 3, 4])));
+    const o = observations(batch(1, [{ time: 0, value: 2 }]), batch(6, [{ time: 10, value: 2 }]));
+    for (const compute of [pit, coverage]) {
+      expect(said(compute(p, o))).not.toContain("test calibration");
+      expect(said(compute(p, o, { phase: "fit" }))).toContain("Fits do not test calibration");
+      expect(said(compute(p, o, { phase: "all" }))).toContain("Fits do not test calibration");
+      expect(said(compute(p, o, { phase: "either" }))).not.toContain("test calibration");
+    }
   });
 
   it("says how observations are counted", () => {

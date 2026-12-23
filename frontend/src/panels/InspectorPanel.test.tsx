@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import type { TraceEntry, WorkflowGraph } from "../api/types";
 import { emptySummary, useStore } from "../state/store";
+import { newPlot } from "../viz/doc";
 import { InspectorPanel } from "./InspectorPanel";
 
 type Props = ComponentProps<typeof InspectorPanel>;
@@ -51,6 +52,14 @@ describe("the Data panel", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Plot" }));
     expect(dock.addPanel).toHaveBeenCalledWith(expect.objectContaining({ params: { focus: "estimate.state" }, position: { referencePanel: "plot-2", direction: "within" } }));
     expect(dock.removePanel).toHaveBeenCalledExactlyOnceWith(dock.panels[1]);
+  });
+
+  it("leaves a gallery alone that keeps changed plots", async () => {
+    const plot = newPlot({ title: "changed" });
+    const dock = show([{ id: "plot-1", component: "plot", params: { left: [{ plot }] } }]);
+    fireEvent.click(await screen.findByRole("button", { name: "Plot" }));
+    expect(dock.addPanel).toHaveBeenCalledWith(expect.objectContaining({ params: { focus: "estimate.state" } }));
+    expect(dock.removePanel).not.toHaveBeenCalled();
   });
 
   it("opens them beside the Data panel's neighbors when there are none", async () => {

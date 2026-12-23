@@ -18,6 +18,7 @@ from praenora_dashboard.runs.timeline import FINISHED
 from praenora_dashboard.runtimes.compat import Compat
 from praenora_dashboard.runtimes.registry import RuntimeRegistry
 from praenora_dashboard.runtimes.releases import ReleaseClient
+from praenora_dashboard.views import ViewStore
 from praenora_dashboard.workspaces.models import Workspace, WorkspaceBody
 from praenora_dashboard.workspaces.registry import WorkspaceRegistry
 
@@ -34,6 +35,7 @@ class Services:
     manager: RunManager
     attachments: AttachmentRegistry
     layouts: LayoutStore
+    views: ViewStore
     releases: ReleaseClient
     cache: dict[str, Any] = field(default_factory=dict)
 
@@ -67,6 +69,7 @@ class Services:
             manager=manager,
             attachments=AttachmentRegistry(runs, manager),
             layouts=LayoutStore(db),
+            views=ViewStore(db),
             releases=ReleaseClient(settings.github_repo, settings.github_token),
         )
 

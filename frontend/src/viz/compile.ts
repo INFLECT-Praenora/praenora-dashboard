@@ -24,6 +24,10 @@ export interface Look {
   /** Its categories that have colors of their own. */
   categories?: string[];
   opacity: number;
+  /** The area of its markers. */
+  size?: number;
+  /** The width of its lines. */
+  width?: number;
 }
 
 export interface Compiled {
@@ -67,6 +71,8 @@ const HIGHEST = 8000;
 /** The most bars beside each other at one place. */
 const BESIDE = 24;
 const DIMMED = 0.08;
+/** Sizes unless chosen: the area of a marker, the width of a line and of a rule. */
+const USUAL = { size: 45, line: 2, rule: 1.5 };
 /** The thickest bar of a category, in pixels. */
 const THICKEST = 26;
 /** An axis of one value has no step to round by: Vega would write 20.000000. */
@@ -151,7 +157,7 @@ function choosePanels(drawn: Drawn[], plot: PlotDoc, notes: string[]): Panels {
     if (names.length <= limit) continue;
     const kept = new Set(names.toSorted((a, b) => counts.get(b)! - counts.get(a)!).slice(0, limit));
     shown[field] = names.filter((name) => kept.has(name));
-    notes.push(`Shows ${limit} of ${names.length} ${PANEL_NOUNS[field]}: those with the most rows.`);
+    notes.push(`Shows ${limit} of ${names.length} ${PANEL_NOUNS[field]}: those with the most records.`);
     for (const d of drawn) d.rows = d.rows.filter((row) => row[field] === undefined || kept.has(row[field]));
   }
   for (const d of drawn) {
@@ -310,7 +316,7 @@ function axisOf(channel: Channel, drawn: Drawn[], plot: PlotDoc, notes: string[]
     const mean = (name: string) => (places.has(name) ? places.get(name)!.reduce((a, b) => a + b, 0) / places.get(name)!.length : Infinity);
     names = names.toSorted((a, b) => mean(a) - mean(b));
   }
-  const how = !settings.byValue ? "those with the most rows" : ranked.size > 1 ? "the first by their mean rank over the panels" : "the first by value";
+  const how = !settings.byValue ? "those with the most records" : ranked.size > 1 ? "the first by their mean rank over the panels" : "the first by value";
   if (names.length > limit) {
     const kept = new Set(settings.byValue ? names.slice(0, limit) : names.toSorted((a, b) => counts.get(b)! - counts.get(a)!).slice(0, limit));
     notes.push(`Shows ${limit} of ${names.length} values of ${nameOf(first!)}: ${how}.`);
@@ -399,7 +405,7 @@ function besideOf(bars: Drawn[], plot: PlotDoc): string[] {
 function shape(d: Drawn, axes: Record<Channel, Axis>, plot: PlotDoc, colors: Coloring, beside: string[], notes: string[]): void {
   const covered = (fields: Array<keyof PlotRow>, what: string) => {
     const places = new Set(d.rows.map((row) => `${fields.map((field) => row[field]).join("\u0000")}\u0000${panelKey(row)}`));
-    if (places.size < d.rows.length) notes.push(`Several rows share a ${what} of ${d.label}: choose a statistic, or fewer ticks.`);
+    if (places.size < d.rows.length) notes.push(`Several records share a ${what} of ${d.label}: choose a statistic, or fewer ticks.`);
   };
   if (isHeat(d)) {
     covered(["x", "y"], "cell");
@@ -496,13 +502,13 @@ function markOf(d: Drawn, theme: Theme, clip: boolean, cell: number): Spec {
   const strokeDash = DASH[style.dash ?? "solid"];
   switch (mark) {
     case "line":
-      return { type: "line", strokeWidth: style.width ?? 2, strokeDash, strokeJoin: "round", clip };
+      return { type: "line", strokeWidth: style.width ?? USUAL.line, strokeDash, strokeJoin: "round", clip };
     case "rule":
-      return { type: "rule", strokeWidth: style.width ?? 1.5, strokeDash, clip };
+      return { type: "rule", strokeWidth: style.width ?? USUAL.rule, strokeDash, clip };
     case "point": {
       const filled = style.filled ?? true;
       const ring = filled && d.rows.length <= 500 ? { stroke: theme.surface, strokeWidth: 0.75 } : {};
-      return { type: "point", filled, size: style.size ?? 45, strokeWidth: style.width ?? 1.5, shape: style.shape ?? "circle", ...ring, clip };
+      return { type: "point", filled, size: style.size ?? USUAL.size, strokeWidth: style.width ?? 1.5, shape: style.shape ?? "circle", ...ring, clip };
     }
     case "band":
       return { type: "area", line: false, clip };
@@ -680,7 +686,7 @@ function cursorSpec(theme: Theme): Spec {
   };
 }
 
-function configOf(plot: PlotDoc, theme: Theme): Spec {
+function configOf(plot: PlotDoc, theme: Theme, several: boolean): Spec {
   const { fontSize, grid, legend } = plot.style;
   const label = { labelFontSize: fontSize, labelColor: theme.muted };
   const title = { titleFontSize: fontSize, titleColor: theme.muted, titleFontWeight: "normal" };
@@ -688,6 +694,8 @@ function configOf(plot: PlotDoc, theme: Theme): Spec {
     background: theme.name === "light" ? theme.surface : "transparent",
     font: "system-ui, sans-serif",
     axis: { ...label, ...title, grid, gridColor: theme.grid, domainColor: theme.axis, tickColor: theme.axis, labelOverlap: true, labelLimit: 160 },
+    // A longer title would be drawn over that of the next panel, or beyond the edge.
+    axisY: { titleLimit: { expr: `${several ? "child_height" : "height"} + 24` } },
     axisDiscrete: { grid: false },
     // Rows without a place are left out, and said to be, in rows.ts: Vega-Lite would drop marks without a word.
     mark: { invalid: "show" },
@@ -881,13 +889,15 @@ export function compilePlot(plot: PlotDoc, tables: LayerTable[], theme: Theme, s
     data: { name: "rows" },
     params: [{ name: "highlight", value: null }, { name: "highlightKind", value: null }, { name: "cursorTick", value: null }],
     padding: 8,
-    config: configOf(plot, theme),
+    config: configOf(plot, theme, faceted),
     ...body,
   } as unknown as TopLevelSpec;
   const looks: Compiled["looks"] = [];
   for (const d of drawn) {
     const by = colors.of.get(d.index)!;
-    looks[d.index] = { opacity: opacityOf(d, drawn), ...(by.by === "layer" ? { color: by.color } : by.by === "category" ? { categories: by.names } : {}) };
+    const { mark, style } = d.layer;
+    const extent = mark === "point" ? { size: style.size ?? USUAL.size } : mark === "line" || mark === "rule" ? { width: style.width ?? USUAL[mark] } : {};
+    looks[d.index] = { opacity: opacityOf(d, drawn), ...extent, ...(by.by === "layer" ? { color: by.color } : by.by === "category" ? { categories: by.names } : {}) };
   }
   return {
     spec, rows, looks, tips, size,

@@ -30,6 +30,9 @@ interface Colored {
   color?: Column;
 }
 
+/** The most categories that can have colors of their own. */
+export const MOST_COLORS = 8;
+
 /** Layers take the palette from here when categories take it from the start. */
 const LAYERS_LAST = [6, 7, 5, 4, 3, 2, 1, 0];
 

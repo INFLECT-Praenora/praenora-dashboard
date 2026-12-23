@@ -1,9 +1,10 @@
-// Replay positions: one per invocation, in tick then schedule order.
+// Replay positions: one per invocation, in tick then schedule order. A tick without invocations (of
+// a run known by its recorded outputs only) is one position, at no step.
 import type { Summary } from "../api/types";
 
 export interface Position {
   tick: number;
-  step: string;
+  step: string | null;
 }
 
 const cache = new WeakMap<Summary, Position[]>();
@@ -11,7 +12,9 @@ const cache = new WeakMap<Summary, Position[]>();
 export function positions(summary: Summary): Position[] {
   let list = cache.get(summary);
   if (!list) {
-    list = summary.ticks.flatMap((t) => t.invocations.map((i) => ({ tick: t.tick, step: i.step })));
+    list = summary.ticks.flatMap((t): Position[] =>
+      t.invocations.length > 0 ? t.invocations.map((i) => ({ tick: t.tick, step: i.step })) : [{ tick: t.tick, step: null }],
+    );
     cache.set(summary, list);
   }
   return list;

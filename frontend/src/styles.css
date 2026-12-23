@@ -147,3 +147,51 @@ td.actions button { margin-left: 4px; }
 .wf-port.in .react-flow__handle { left: -12px; }
 .wf-port.out .react-flow__handle { right: -12px; }
 .wf-type { color: #6f6f6f; }
+
+.plot-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.plot-cards .card { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.plot-cards .chips { margin-top: auto; padding-top: 4px; }
+.plot-cards .chips button { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.plot-gallery > .field { max-width: 340px; }
+
+.plot-main { flex: 1; display: flex; min-height: 0; gap: 8px; }
+.plot-area { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+/* Over the drawing: in the flow, it would resize the drawing each time messages load. */
+.plot-loading { position: absolute; top: 0; right: 4px; z-index: 1; padding: 0 4px; background: var(--surface); pointer-events: none; }
+.plot-box { flex: 1; min-height: 80px; overflow: auto; position: relative; }
+.plot-table { height: 100%; box-sizing: border-box; }
+.plot-table .form-row { flex-wrap: wrap; }
+.plot-table .table-wrap { max-height: none; }
+.plot-notes { margin: 4px 0 0; padding: 4px 0 0 14px; max-height: 66px; overflow: auto; border-top: 1px solid var(--line); flex: none; }
+.plot-export { width: 200px; display: flex; flex-direction: column; gap: 4px; right: auto; left: 0; }
+.plot-export button { text-align: left; overflow: hidden; text-overflow: ellipsis; }
+
+/* A tooltip must add no scrollbars: they would change the plot's size, and so draw it again. */
+.vega-chart { position: relative; width: max-content; min-width: 100%; min-height: 100%; overflow: clip; }
+.vega-box canvas { display: block; }
+.vega-tip { position: absolute; z-index: 5; pointer-events: none; --dx: 14px; --dy: 14px; transform: translate(var(--dx), var(--dy)); padding: 4px 6px; background: #262626; border: 1px solid var(--axis); border-radius: 4px; font-size: 11px; max-width: min(340px, 48%); }
+.vega-tip th { text-align: left; font-weight: 400; color: var(--ink-2); padding: 0 8px 0 0; white-space: nowrap; vertical-align: top; }
+.vega-tip td { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.vega-tip.left { --dx: calc(-100% - 10px); }
+.vega-tip.above { --dy: calc(-100% - 6px); }
+
+.plot-editor { flex: 0 0 300px; box-sizing: border-box; padding: 0 6px 12px 8px; border-left: 1px solid var(--line); }
+.plot-editor .field { margin: 0; min-width: 0; }
+.plot-editor .field input:not([type="checkbox"]), .plot-editor .field select, .plot-gallery .field select { width: 100%; box-sizing: border-box; }
+.plot-editor input[type="range"], .plot-editor input[type="color"] { padding: 0; }
+.plot-editor input[type="color"] { width: 26px; height: 18px; flex: none; }
+.plot-editor .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; align-items: end; margin: 4px 0; }
+.plot-editor .wide { grid-column: 1 / -1; }
+.plot-editor .check { min-width: 0; margin: 2px 0; }
+.plot-editor .field-inline { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plot-editor summary { cursor: pointer; padding: 3px 0; }
+.plot-layer { border: 1px solid var(--line); border-radius: 6px; margin: 4px 0; background: var(--surface-2); }
+.plot-layer-head { display: flex; align-items: center; gap: 2px; padding: 3px 6px; }
+.plot-layer-head button { padding: 0 5px; border-color: transparent; background: none; }
+.plot-layer-head .plot-layer-name { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plot-layer-body { padding: 2px 8px 8px; border-top: 1px solid var(--line); }
+.plot-filter { border-left: 2px solid var(--axis); padding-left: 6px; margin: 4px 0; }
+.plot-values { max-height: 150px; overflow: auto; }
+.swatches { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.swatch-button { width: 14px; height: 14px; padding: 0; border-radius: 3px; }
+.swatch-button.on { outline: 2px solid var(--ink); outline-offset: 1px; }

@@ -61,6 +61,7 @@ def test_fake_runtime_validation_failure(fake_runtime, tmp_path: Path) -> None:
 
 
 def test_frontend_fixture_is_current() -> None:
-    from scripts.export_frontend_fixture import TARGET, render
+    from scripts.export_frontend_fixture import FILES
 
-    assert TARGET.read_text() == render(), "run scripts/export_frontend_fixture.py"
+    for target, render in FILES.items():
+        assert target.read_text() == render(), "run python -m scripts.export_frontend_fixture"

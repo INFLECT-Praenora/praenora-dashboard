@@ -8,6 +8,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from praenora_dashboard.paths import PathNotAllowed, confine
+
 RunSource = Literal["dashboard", "imported", "attached"]
 
 
@@ -23,6 +25,18 @@ class RunPaths:
     @classmethod
     def for_dir(cls, root: Path) -> RunPaths:
         return cls(root=root, log=root / "run.log", status=root / "status.json", out=root / "out")
+
+    def confined(self, path: Path) -> Path:
+        """`path`, resolved, if it lies in the run's directory: a link must not lead a reader out
+        of the directories an operator registered. An imported run's directory holds its log."""
+        return confine(path, [self.log.parent])
+
+    def holds(self, path: Path) -> bool:
+        """Whether `path` exists in the run's directory."""
+        try:
+            return self.confined(path).exists()
+        except (PathNotAllowed, OSError, RuntimeError):  # RuntimeError: a loop of links
+            return False
 
     @property
     def trace(self) -> Path:

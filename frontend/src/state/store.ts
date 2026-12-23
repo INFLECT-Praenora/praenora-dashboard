@@ -167,9 +167,17 @@ export const useStore = create<State>((set, get) => ({
             if (message.events.some((e) => e.kind === "run.state")) void get().refreshRuns();
           } else if (message.type === "end") {
             ended = true;
-            const cursor = get().cursor;
+            const { cursor, live } = get();
             set({ live: false, cursor: cursor.mode === "live" ? { ...cursor, mode: "paused" } : cursor });
             void get().refreshRuns();
+            if (!live) return; // its timeline came whole
+            // The finished run may hold more than was followed, such as its recorded outputs.
+            const followed = cursor.mode === "live";
+            api.timeline(id).then((summary) => {
+              const at = get().cursor;
+              const moved = !followed || at.pos !== cursor.pos || at.mode !== "paused";
+              if (get().runId === id) set({ summary, cursor: { ...at, pos: moved ? clampPos(summary, at.pos) : lastPos(summary) } });
+            }, get().setError);
           } else if (message.type === "resync") {
             close?.();
             connect();

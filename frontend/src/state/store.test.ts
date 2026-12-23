@@ -56,6 +56,23 @@ describe("the run stream", () => {
     expect(useStore.getState()).toMatchObject({ reconnecting: false, live: true, summary: later });
   });
 
+  it("reads the timeline again when the run ends: outputs may have been recorded late", async () => {
+    const complete: Summary = { ...final, message_count: 99 };
+    vi.spyOn(api, "timeline").mockResolvedValue(complete);
+    sockets[0].receive(hello());
+    sockets[0].receive({ type: "end" });
+    await vi.waitFor(() => expect(useStore.getState().summary).toBe(complete));
+    expect(api.timeline).toHaveBeenCalledWith("r1");
+  });
+
+  it("does not read again the timeline of a run that had ended before", async () => {
+    vi.spyOn(api, "timeline").mockResolvedValue(final);
+    sockets[0].receive({ type: "hello", live: false, summary: final });
+    sockets[0].receive({ type: "end" });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(api.timeline).not.toHaveBeenCalled();
+  });
+
   it("waits twice as long after each failed attempt, and from the start once connected", () => {
     sockets[0].drop();
     vi.advanceTimersByTime(500);

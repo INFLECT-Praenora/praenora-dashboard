@@ -1,5 +1,7 @@
 // Typed client of the dashboard server's REST API and run stream.
 import type { Attachment, ConfigEntry, DirListing, LogRecord, ReleaseView, RunCwd, RunOverrides, RunRecord, RuntimeEntry, StatusSnapshot, StreamMessage, Summary, TimingProfile, TraceEntry, TraceRecord, WorkflowGraph, Workspace } from "./types";
+import type { StreamsAnswer } from "../viz/messageStore";
+import type { Message } from "../viz/table";
 
 const TOKEN_KEY = "praenora.token";
 
@@ -123,6 +125,9 @@ export const api = {
   messages: (id: string, q: { tick?: number | null; step?: string | null }) =>
     get<TraceEntry[]>(`/runs/${id}/messages`, q),
   message: (id: string, idx: number) => get<TraceRecord>(`/runs/${id}/messages/${idx}`),
+  streams: (id: string, after = 0) => get<StreamsAnswer>(`/runs/${id}/streams`, { after }),
+  messageData: (id: string, idx: number[]) =>
+    post<{ messages: Message[]; left: number[] }>(`/runs/${id}/message-data`, { idx }),
   timings: (id: string) => get<TimingProfile>(`/runs/${id}/timings`),
   timingsFile: (id: string) => file(`/runs/${id}/files/timings.json`),
 

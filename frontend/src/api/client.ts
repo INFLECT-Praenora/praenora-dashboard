@@ -1,5 +1,19 @@
 // Typed client of the dashboard server's REST API and run stream.
 import type { Attachment, ConfigEntry, DirListing, LogRecord, ReleaseView, RunCwd, RunOverrides, RunRecord, RuntimeEntry, StatusSnapshot, StreamMessage, Summary, TimingProfile, TraceEntry, TraceRecord, WorkflowGraph, Workspace } from "./types";
+import type { StreamsAnswer } from "../viz/messageStore";
+import type { Message } from "../viz/table";
+
+/** A saved view of the Plot panel, as the server keeps it. */
+export interface ViewDoc {
+  id: string;
+  name: string;
+  about: string;
+  updated_at: string;
+  /** A plot document, if it is one (viz/doc.ts). */
+  plot: object;
+}
+
+type ViewBody = Pick<ViewDoc, "name" | "about" | "plot">;
 
 const TOKEN_KEY = "praenora.token";
 
@@ -19,6 +33,9 @@ export class ApiError extends Error {
 }
 
 function describe(detail: unknown): string | undefined {
+  // What the server's models refuse comes as a list.
+  if (Array.isArray(detail)) return describe(detail[0]);
+  if (detail && typeof detail === "object" && "msg" in detail) return String(detail.msg);
   if (detail && typeof detail === "object" && "message" in detail) {
     const d = detail as { name?: string; message: string };
     return d.name ? `${d.name}: ${d.message}` : d.message;
@@ -70,7 +87,7 @@ async function file(path: string): Promise<Blob> {
 const get = <T>(path: string, query?: Query) => request<T>("GET", path, undefined, query);
 const post = <T>(path: string, body: unknown = {}) => request<T>("POST", path, body);
 const put = <T>(path: string, body: unknown) => request<T>("PUT", path, body);
-const del = (path: string) => request<void>("DELETE", path);
+const del = (path: string, query?: Query) => request<void>("DELETE", path, undefined, query);
 
 export interface RunRequest {
   runtime_id: string;
@@ -123,6 +140,9 @@ export const api = {
   messages: (id: string, q: { tick?: number | null; step?: string | null }) =>
     get<TraceEntry[]>(`/runs/${id}/messages`, q),
   message: (id: string, idx: number) => get<TraceRecord>(`/runs/${id}/messages/${idx}`),
+  streams: (id: string, after = 0) => get<StreamsAnswer>(`/runs/${id}/streams`, { after }),
+  messageData: (id: string, idx: number[]) =>
+    post<{ messages: Message[]; left: number[] }>(`/runs/${id}/message-data`, { idx }),
   timings: (id: string) => get<TimingProfile>(`/runs/${id}/timings`),
   timingsFile: (id: string) => file(`/runs/${id}/files/timings.json`),
 
@@ -133,6 +153,13 @@ export const api = {
   layout: (name: string) => get<{ name: string; layout: object }>(`/layouts/${encodeURIComponent(name)}`),
   saveLayout: (name: string, layout: object) => put(`/layouts/${encodeURIComponent(name)}`, { layout }),
   deleteLayout: (name: string) => del(`/layouts/${encodeURIComponent(name)}`),
+
+  views: () => get<ViewDoc[]>("/views"),
+  createView: (body: ViewBody) => post<ViewDoc>("/views", body),
+  /** Replaces a view as it was at `updated_at` (409 if it was changed since), or as it is. */
+  replaceView: (id: string, body: ViewBody & { updated_at?: string }) => put<ViewDoc>(`/views/${encodeURIComponent(id)}`, body),
+  /** Deletes a view, unless it was changed since this `updated_at`. */
+  deleteView: (id: string, updated_at: string) => del(`/views/${encodeURIComponent(id)}`, { updated_at }),
 };
 
 /** Open a run's stream; returns a function that closes it. */

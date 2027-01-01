@@ -48,18 +48,22 @@ src/praenora_dashboard/
   db.py                          sqlite database and migrations
   paths.py                       path confinement
   layouts.py                     saved GUI layouts
+  views.py                       saved views of the Plot panel
   preload.py                     runtimes and workspaces registered at start (serve --preload)
   api/                           REST routers and the run WebSocket
   runtimes/                      probe, compat, registry, releases, CLI wrapper
   workspaces/                    workspace registry, config discovery, workflow graph
   runs/                          run store, drivers, ingestion, timeline, event hub
-    ingest/                      parsers: logs, status, message trace, timing profile
+    ingest/                      parsers: logs, status, message trace, messages, timing profile
   static/                        built frontend (git-ignored; `make build`)
 frontend/src/
   api/                           typed client for the REST API and WebSocket
   state/                         zustand store: runs, timeline, cursor, selection
   layout/                        dockview workspace and layout persistence
   panels/                        one file per panel; registry.ts lists them
+    plot/                        the Plot panel's gallery, settings, editor and undo
+  viz/                           plots of messages: tables, statistics, views, compilation (see Plots)
+    types/                       the message types the dashboard describes, a file each
   components/, inspect/, hooks/  charts, JSON tree, tables, data renderers, hooks
 compat/runtimes.toml             runtime versions and document formats the dashboard knows
                                  (the wheel carries it as praenora_dashboard/compat/runtimes.toml)
@@ -67,6 +71,8 @@ Dockerfile, .dockerignore        the container image, built from the wheel (see 
 .github/workflows/build.yml      checks, packages, the image and draft releases (see Releasing)
 .github/workflows/image.yml      tags a published release's image with its version
 scripts/capture_fixture.py       capture a sanitized fixture run from a real runtime
+scripts/make_demo_run.py         write a synthetic run that has every kind of message
+scripts/export_frontend_fixture.py  write the client tests' fixtures from runs
 scripts/try_image.py             try the image through its API, as CI does (`make try-image`)
 tests/                           pytest; fixtures/ holds captured runs; fakes/ a fake CLI
 ```
@@ -150,6 +156,120 @@ tests/                           pytest; fixtures/ holds captured runs; fakes/ a
   only well-formed positions.
 - **The client** keeps a cursor over (tick, step) positions: live-follow, paused, or playing.
   Pause/step/scrub are client-side; the runtime itself cannot pause a live run.
+
+## Plots
+
+The Plot panel (`panels/PlotPanel.tsx`) draws the messages of a run. What it does is derived from
+the messages' types; nothing in it knows a workflow. In order:
+
+- **Streams.** `GET /api/runs/{id}/streams` lists the messages by source (`<step>.<port>`): type,
+  message numbers (`idx`), ticks, sizes. `POST /api/runs/{id}/message-data` gives the contents of
+  several, at most 16 MB in an answer (`left` are those to ask for next), strings beyond 1024
+  characters cut. A run without a message trace has the outputs it recorded (`outputs/*.jsonl`)
+  as streams, read when it ends. `viz/messageStore.ts` loads and keeps messages for all plots.
+- **Tables** (`viz/table.ts`): each array of records in a message is a table, with its records' and
+  parents' fields as columns, and lone numbers go to the table `numbers`. A column's *role*
+  (`time`, `value`, `candidate`, ...) comes from the type's description (`viz/types/`) or from a
+  well-known name, so types nobody described can be plotted too. A column measured in the unit
+  that another one names (`unit`, `timeUnit`) gets it in its title.
+- **Plot documents** (`viz/doc.ts`): a plot is plain JSON of layers, panels, axes and style, kept in
+  the panel's dockview parameters, so layouts carry it. Parameters may come from any file:
+  `readPlot` keeps only what is well-formed, and reads no document of a later `version`. A layer
+  names a stream, a table of it, optionally a computed table (`derive`: `viz/compare.ts`), the
+  ticks it covers (`viz/scope.ts`), its filters, and its marks and columns, by name or by role
+  (`@time`). Colors chosen for categories are in the plot's style: a category has one color in all
+  layers.
+- **Views** (`viz/views.ts`) are the gallery's ready-made plots: data, offered for each table that
+  holds what the view needs. To add one, append it to `VIEWS`.
+- **Streams of a plot** (`streamsOf` in `viz/layers.ts`): a source takes the run's stream of its name,
+  unless that has another known type, or else the only stream of its type that no other source has.
+- **Rows** (`viz/rows.ts`): each layer's table, filtered, becomes rows to draw, after its statistic,
+  if any. Bins are common to all layers (`viz/bins.ts`). Each palette color is given once in a
+  plot, and a category keeps its color as others come and go (`viz/colors.ts`).
+- **Compilation** (`viz/compile.ts`): one Vega-Lite specification with one dataset, `rows`. The
+  names and texts of a run are only ever data or quoted strings, never expressions.
+- **Drawing** (`viz/drawing.ts`, `viz/fit.ts`, `viz/VegaChart.tsx`, `viz/vega.ts`): Vega and
+  Vega-Lite are in a chunk of their own, loaded with the first plot, and may fetch nothing. One
+  drawing is made at a time, then the latest; panels are sized once their axes and legends are
+  drawn.
+- **Settings** (`viz/settings.ts`, drawn by `plot/Quick.tsx`): the few choices that matter for a
+  plot follow from its document, its tables and the roles of their columns; none knows a view or a
+  type. Each gives the document after a change, and a choice taken back leaves the document as it
+  was: columns are written by role (`refOf`) where they have one, what is usual is not written, and
+  what the `original` chose stays on offer. A filter by role goes into all layers (each has the
+  column in some runs), one by name into those that have it. Where a choice adds ticks to a line,
+  `goesOn` and `linesOver` (`viz/views.ts`) decide whether they part it: a line has one value at
+  each X. To add a setting, return it from one of the functions that `settingsOf` calls (`shown`,
+  `look`, `arrangement`): `settings.test.ts` tries every setting of every view of the fixtures, each
+  of which must change the drawing. The full editor (*Advanced*: `plot/Editor.tsx`) has all that a
+  document says. Both take their words for layers, columns and choices from `viz/words.ts`.
+- **Undo and originals** (`plot/history.ts`): the panel's parameters hold the `plot`, the `original`
+  it was opened as (*Reset view*; built again from `plot.view` when it is missing), and in `left` at
+  most 10 changed plots (`MOST_LEFT`) from which the user went back to the gallery. The steps to
+  undo are in memory only. Every change of a document goes through `step` in `PlotPanel.tsx`.
+- **Keyboard** (`plot/Root.tsx`): the panel's element takes the focus when what had it in the panel
+  is removed, so that Ctrl+Z still reaches the panel. A button with nothing to do stays focusable
+  (`Action` in `plot/fields.tsx`: `aria-disabled`).
+- **Room.** The settings open with a plot when the panel is at least 720 px wide (beside it) or 640
+  px high (below it): `ROOM` in `PlotPanel.tsx`, with the container query in `styles.css`. In a
+  smaller panel of the grid *Adjust* maximizes its group in dockview (`plot/useEnlarge.ts`) until
+  the settings are closed in one of the group's panels, or *Smaller* is pressed, which each of its
+  Plot panels has meanwhile. Floating groups cannot be maximized: they show the settings where they
+  are, without the plot's notes when they are small. Layouts are saved and loaded without what is
+  maximized (`settled` in `layout/layouts.ts`): it would hide the other panels at the next start.
+- **Saved views** (`views.py`, `viz/savedViews.ts`) are documents with a name in the collection
+  `views` of the server's database, for all of its users: `GET` and `POST /api/views`, `PUT` and
+  `DELETE /api/views/{id}`. A `PUT` or `DELETE` with the `updated_at` that was read gets 409 when
+  the view was changed since. The server does not read the documents, and refuses only those that it
+  could not give back: larger than 1 MB, nested more than 50 deep, or with text that is no valid
+  Unicode (`api/views.py`); the client reads them with `readPlot`. A document's `saved` says which
+  view it came from, as of when. In another run (`viz/reuse.ts`) the source of the leading layer
+  stands for each stream of its type whose messages have its table and columns, and the other
+  sources go with it; a view that lacks something says what. A view is offered once each stream of a
+  type that it needs has a sample (`awaited`).
+- **Questions** (`viz/questions.ts`, drawn by `plot/Start.tsx`) make a plot from a table and one of
+  its numbers. To add one, push it in `questionsFor`: `questions.test.ts` draws every question of
+  every table of the fixtures.
+- **Limits.** A plot draws at most 50 000 rows over all its panels (`ROW_LIMIT`) in at most 100
+  panels, and loads at most 32 MB for a layer (`LAYER_BYTES`). Beyond that (`viz/thin.ts`), whole
+  lines and points are left out, evenly in each color, shape and panel; a line longer than the limit
+  is drawn by the lowest and highest points of its stretches; other marks keep their last rows. A
+  plot's notes say what it leaves out, and what its statistics are taken over.
+- **Cost.** A hidden panel neither loads nor compiles. While a run is live, plots draw at most
+  twice a second, and making them takes at most half of the time. A panel that fails shows its
+  error in its own place (`components/PanelBoundary.tsx`), since the last layout opens again at
+  every start.
+
+Statistics (`viz/compare.ts`) are diagnostics to look at:
+
+- An observation counts as a *fit* when its tick is not after the prediction's, else as a
+  *forecast*. A layer's `options.phase` chooses: `all`, `fit`, `forecast`, or `either` (the
+  forecasts or, when there are none, the fits).
+- Residuals are observed − predicted. Predictions are interpolated linearly to the times of
+  observations, never extrapolated.
+- An ensemble's members are its candidates' draws, pooled over candidates unless the layer has
+  `options.pool: false`.
+- Intervals are at 50 % and 90 %, or at the pairs of quantiles that the module gives, unless
+  `options.levels` names others. A level is given only when there are members enough for it.
+- Calibration (ranks, coverage) uses forecasts by default, each observation once (once for each
+  candidate with `pool: false`), by its latest forecast. Ranks are pooled over the series of a
+  variable. Coverage is given only for levels that the members can bound, up to
+  (n − 1) / (n + 1). Draws that hold observation noise (kind `observation`) are ranked only at
+  their own times: interpolated, they vary less.
+- Missing and censored observations are left out. Of an observation given again with another value,
+  the latest is used. Values or times in different units are not compared.
+
+### Supporting a new message type
+
+1. Add its schema to `tests/fixtures/message-types/<runtime version>/<type>@<version>.json`, and
+   messages of it to `scripts/make_demo_run.py` (`tests/test_demo_run.py` validates these against
+   the schemas). Write the client's fixtures again:
+   `uv run python -m scripts.export_frontend_fixture`.
+2. Describe it in `frontend/src/viz/types/`: the path of each table, what it `holds`, and the roles
+   of columns whose names do not say them. List it in `types/index.ts`. Views that need only these
+   are then offered for it.
+3. Add views for questions that no view answers yet, and a derivation in `compare.ts` if they need a
+   computed table. `compile.test.ts` draws every view offered for the fixtures.
 
 ## Container image
 

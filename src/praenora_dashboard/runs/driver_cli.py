@@ -15,6 +15,7 @@ from typing import Any
 from praenora_dashboard.runs.events import MessageEvent, RunStateEvent, StatusEvent, TimingsEvent
 from praenora_dashboard.runs.hub import EventHub
 from praenora_dashboard.runs.ingest.logs import events_from_log, parse_log_line
+from praenora_dashboard.runs.ingest.messages import read_outputs
 from praenora_dashboard.runs.ingest.timings import parse_timings
 from praenora_dashboard.runs.ingest.trace import TraceReader
 from praenora_dashboard.runs.models import RunOverrides, RunPaths, RunRecord
@@ -179,6 +180,9 @@ class LiveRun:
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(self.process.wait(), POLL_S)
             published = self._apply(await asyncio.to_thread(self._read))
+            if not self.timeline.entries:  # no message trace: the recorded outputs, then
+                outputs = await asyncio.to_thread(read_outputs, self.paths)
+                published += self._apply([MessageEvent(entry=entry) for entry in outputs])
             published += self._finish()
             self.hub.publish(self.record.id, published)
             await self._notify()

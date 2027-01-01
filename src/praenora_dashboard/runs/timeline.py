@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+from bisect import bisect_left
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -21,6 +22,7 @@ from praenora_dashboard.runs.events import (
     TraceIndexEntry,
 )
 from praenora_dashboard.runs.ingest.logs import events_from_log, parse_log_line, parse_ts_ns
+from praenora_dashboard.runs.ingest.messages import read_outputs
 from praenora_dashboard.runs.ingest.timings import parse_timings
 from praenora_dashboard.runs.ingest.trace import TraceReader
 from praenora_dashboard.runs.models import RunPaths
@@ -96,6 +98,10 @@ class RunTimeline:
         self.steps: dict[str, _StepStats] = {s: _StepStats() for s in self.schedule}
         self.records: list[LogRecord] = []
         self.entries: list[TraceIndexEntry] = []
+        # The entries of each source's messages, an envelope once: the trace repeats it for every
+        # step that receives it.
+        self.streams: dict[str, list[int]] = {}
+        self._message_ids: set[str] = set()
         self.status: dict[str, Any] | None = None
         self.ready: set[str] = set()
         self.active = ActiveEvent(phase="idle")
@@ -110,6 +116,23 @@ class RunTimeline:
 
     def _tick(self, tick: int) -> _Tick:
         return self.ticks.setdefault(tick, _Tick(tick=tick))
+
+    def _stream(self, entry: TraceIndexEntry) -> None:
+        if entry.source is None:
+            return
+        key = entry.message_id or f"{entry.source}@{entry.stream_tick}"
+        if key not in self._message_ids:
+            self._message_ids.add(key)
+            self.streams.setdefault(entry.source, []).append(entry.idx)
+
+    def add_message_ticks(self) -> None:
+        """Ticks known from messages only: a run directory without a log has no others."""
+        for entry in self.entries:
+            tick = entry.stream_tick
+            if tick is not None:
+                record = self._tick(tick)
+                if record.logical_time is None:
+                    record.logical_time = entry.logical_time
 
     def apply(self, event: object) -> list[object]:
         """Apply one event; return the events to publish (times made relative, activity)."""
@@ -162,6 +185,7 @@ class RunTimeline:
                 self.state = state
         elif isinstance(event, MessageEvent):
             self.entries.append(event.entry)
+            self._stream(event.entry)
         elif isinstance(event, TimingsEvent):
             self.timing_spans = event.spans
         active = infer_active(self.schedule, len(self.ready), event, self.active)
@@ -226,6 +250,36 @@ class RunTimeline:
             if (tick is None or e.tick == tick) and (step is None or e.step == step)
         ]
 
+    def message_streams(self, after: int = 0) -> dict[str, Any]:
+        """Each source's messages from entry `after` on, and the entry to ask from next."""
+        return streams_document(*self.stream_entries(after))
+
+    def stream_entries(self, after: int = 0) -> tuple[int, list[list[TraceIndexEntry]]]:
+        """What `streams_document` takes: quick to copy, on the event loop, even for long runs."""
+        found = [
+            [self.entries[i] for i in indexes[bisect_left(indexes, after) :]]
+            for indexes in self.streams.values()
+        ]
+        return len(self.entries), [entries for entries in found if entries]
+
+
+def streams_document(count: int, streams: list[list[TraceIndexEntry]]) -> dict[str, Any]:
+    return {
+        "next": count,
+        "streams": [
+            {
+                "source": entries[0].source,
+                "type": entries[0].type,
+                "type_version": entries[0].type_version,
+                "idx": [e.idx for e in entries],
+                "ticks": [e.stream_tick for e in entries],
+                "logical_times": [e.logical_time for e in entries],
+                "bytes": [e.length for e in entries],
+            }
+            for entries in streams
+        ],
+    }
+
 
 def read_schedule(paths: RunPaths) -> list[str]:
     try:
@@ -237,19 +291,25 @@ def read_schedule(paths: RunPaths) -> list[str]:
 def load_run_timeline(paths: RunPaths, schedule: list[str] | None = None) -> RunTimeline:
     """Build the timeline of a finished (or stopped-following) run from its files."""
     timeline = RunTimeline(schedule if schedule is not None else read_schedule(paths))
-    if paths.log.is_file():
+    if paths.holds(paths.log):
         with paths.log.open(encoding="utf-8", errors="replace") as fh:
             for line in fh:
                 record = parse_log_line(line, len(timeline.records))
                 if record is not None:
                     for event in events_from_log(record):
                         timeline.apply(event)
-    for entry in TraceReader(paths.trace).read_new():
-        timeline.apply(MessageEvent(entry=entry))
-    if paths.status.is_file():
+    if paths.holds(paths.trace):
+        for entry in TraceReader(paths.trace).read_new():
+            timeline.apply(MessageEvent(entry=entry))
+    if not timeline.entries:
+        for entry in read_outputs(paths):
+            timeline.apply(MessageEvent(entry=entry))
+    if not timeline.ticks:
+        timeline.add_message_ticks()
+    if paths.holds(paths.status):
         with contextlib.suppress(json.JSONDecodeError):
             timeline.apply(StatusEvent(snapshot=json.loads(paths.status.read_text())))
-    if paths.timings.is_file():
+    if paths.holds(paths.timings):
         with contextlib.suppress(ValueError, OSError):  # a damaged profile must not hide the run
             spans = len(parse_timings(paths.timings.read_text()).spans)
             timeline.apply(TimingsEvent(spans=spans))

@@ -3,8 +3,9 @@
 An interactive dashboard for the [Praenora runtime](https://github.com/INFLECT-Praenora/praenora-runtime):
 pick a workflow configuration, run it on a chosen runtime build, watch it live (workflow graph
 with the executing step, tick and step timings, logs, the data moving between modules), and
-reload finished runs to replay them with pause, step and inspection. Layouts of panels can be
-customized, saved and loaded.
+reload finished runs to replay them with pause, step and inspection. Plots of the messages show
+data, forecasts, their uncertainty and error, parameters and candidate models. Layouts of panels
+can be customized, saved and loaded.
 
 It is a server (Python, FastAPI) with a browser client (React), installed from a wheel or run as
 a [container image](#container-image).
@@ -53,6 +54,7 @@ The panels (drag their tabs to rearrange; *Layout* saves, loads, exports and res
 |---|---|
 | Runs, Launch, Runtimes | run history, import and attach; launching with overrides; runtime builds and releases |
 | Workflow | the graph with ports and delays; the executing step live, the cursor's step in replay; boxes can be dragged, *reset positions* returns them to the automatic layout |
+| Plot | plots of the run's messages, ready-made or your own (see [Plots](#plots)) |
 | Data | the messages into and out of the selected step or edge at the cursor's tick (JSON, table, series) |
 | Steps | per-step state, call counts, failures and durations |
 | Tick timing, Step timing, Timeline | tick durations by step, per-step durations and distributions, time by part (runtime v0.3.0 and later), a Gantt of the ticks at the cursor (from logs, or the timing profile) |
@@ -64,7 +66,43 @@ at another host or port starts from the default one), and named layouts and layo
 them. *Layout ▸ Reset* clears them; loading a layout restores its positions; a newly opened (or
 reopened) Workflow panel starts with none.
 
-Replay: space plays and pauses, ← and → step (shift for 10), the slider scrubs. A live run can be
+### Plots
+
+The Plot panel offers the views that a run's messages support, by their types: observations,
+forecast trajectories and intervals, calibration (ranks and coverage), residuals and errors by lead
+time or candidate, parameter distributions and trade-offs, the fate and the ranking of candidates,
+scores over ticks, and, for any type of message, its numbers over ticks. *Plot* on a message in the
+Data panel shows the views of its source only.
+
+- Plots follow the cursor: in replay they show what was known at its tick, live they grow with the
+  run. Views of calibration, residuals and errors take all ticks, wherever the cursor is. Each plot
+  says which ticks it is drawn from. Open several (*Layout ▸ Add a panel*): each keeps its own plot,
+  and layouts save them.
+- *Adjust* opens the settings that matter for the view: which variables, series and ticks are shown,
+  interval levels, colors and marker sizes, the panels. A small panel gets the whole window while they
+  are open (*Smaller* gives it back); a floating one shows them where it is, so make it large enough.
+  *Advanced* beside them changes everything: what is drawn from which messages (several can be drawn
+  over each other), how, axes, reference lines and style.
+- Trying things out is safe: *Undo* and *Redo* (Ctrl+Z and Ctrl+Y, or ⌘Z and ⇧⌘Z) go step by step, and
+  *Reset view* goes back to what the view opened with. Plots changed and left with *◂ Views* wait in
+  the gallery under *Changed and not saved*, the latest 10 of them.
+- *Save as a view…* keeps a plot in the gallery under a name, for every run whose messages have the
+  same types, and for everyone who uses the server. A saved view can be updated, or deleted there.
+- *Start from a question* makes a new plot: choose data and a number, then what you want to know
+  (how it changes over time, how it is distributed, which candidate has the best, ...).
+- Point at a mark for its values; click one to highlight its candidate, draw or series in every
+  plot, or choose it by name in the toolbar; shift-click to move the cursor to its tick.
+- *Table* shows the records behind the drawing: filtered, but before a statistic is taken or records
+  are left out for their number. *Export* saves the picture (SVG, PNG; with the plot's notes, if you
+  like), the plot with its data (Vega-Lite) or its tables (CSV). To a spreadsheet, cells that begin
+  with `=`, `+`, `-` or `@` may be formulas: import a CSV from a run you do not trust as text.
+- The notes below a plot say what a statistic is taken over and what was left out. Check them before
+  drawing conclusions: predictions without observation noise, for one, look overconfident.
+
+To try every view without a workflow that has all these messages, make a synthetic run and import
+it (*Runs → Import a run*): `uv run python scripts/make_demo_run.py <new directory>`, in a checkout.
+
+Replay: space plays and pauses (unless it presses a button), ← and → step (shift for 10), the slider scrubs. A live run can be
 paused and stepped back through while it keeps running; *live* returns to following it.
 
 `praenora-dashboard serve --help` lists the options (`--host`, `--port`, `--data-dir`,

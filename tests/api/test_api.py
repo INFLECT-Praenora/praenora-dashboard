@@ -130,6 +130,24 @@ def test_run_lifecycle(client: TestClient, fake_runtime) -> None:
     assert client.get(f"/api/runs/{run_id}").status_code == 404
 
 
+def test_message_data_answers_several_messages_at_once(client: TestClient) -> None:
+    run_id = client.post(
+        "/api/runs/import", json={"path": str(FIXTURES / "v0.4.0-estimate-predict")}
+    ).json()["id"]
+    base = f"/api/runs/{run_id}"
+    streams = {s["source"]: s for s in client.get(f"{base}/streams").json()["streams"]}
+    wanted = streams["predict.predictions"]["idx"][2:5]
+    answer = client.post(f"{base}/message-data", json={"idx": wanted}).json()
+    assert [m["idx"] for m in answer["messages"]] == wanted
+    assert [m["tick"] for m in answer["messages"]] == [2, 3, 4]
+    assert answer["messages"][0]["data"]["predictions"] and answer["left"] == []
+    later = client.get(f"{base}/streams", params={"after": wanted[-1] + 1}).json()
+    assert all(min(s["idx"]) > wanted[-1] for s in later["streams"])
+    assert client.post(f"{base}/message-data", json={"idx": [99999]}).status_code == 404
+    assert client.post(f"{base}/message-data", json={"idx": [-1]}).status_code == 404
+    assert client.post(f"{base}/message-data", json={"idx": [0] * 5001}).status_code == 422
+
+
 def test_stream(client: TestClient, fake_runtime) -> None:
     rt_id, ws_id = setup_run_env(client, fake_runtime("develop-estimate-predict", delay=0.05))
     run_id = client.post(
@@ -305,7 +323,9 @@ def test_logs_tail_returns_the_latest_records(client: TestClient) -> None:
 class WatchedTimeline(RunTimeline):
     """A timeline that notes the threads reading what the event loop changes."""
 
-    WATCHED = frozenset({"to_summary", "logs", "messages", "ticks", "records", "entries"})
+    WATCHED = frozenset(
+        {"to_summary", "logs", "messages", "message_streams", "ticks", "records", "entries"}
+    )
 
     def __init__(self, loaded: RunTimeline) -> None:
         self.readers: set[int] = set()
@@ -345,6 +365,8 @@ def test_a_followed_runs_timeline_is_read_on_the_event_loop(client: TestClient) 
     assert client.get(f"{base}/messages").json()
     assert client.get(f"{base}/messages/0").status_code == 200
     assert client.get(f"{base}/messages/100000").status_code == 404
+    assert len(client.get(f"{base}/streams").json()["streams"]) == 3
+    assert client.post(f"{base}/message-data", json={"idx": [0]}).status_code == 200
     assert timeline.readers == {loop_thread}
 
 

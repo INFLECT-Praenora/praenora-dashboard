@@ -3,7 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { PANELS } from "../panels/registry";
 import { useStore } from "../state/store";
-import { buildDefault, forgetLast, layoutFromFile, toFile } from "./layouts";
+import { buildDefault, forgetLast, layoutFromFile, settled, toFile } from "./layouts";
+
+/** The size of a panel's own window. A plot has its settings beside it (`ROOM` in PlotPanel.tsx). */
+const SIZE = { width: 520, height: 360 };
+const SIZES: Record<string, typeof SIZE> = { plot: { width: 860, height: 560 } };
 
 export function LayoutMenu({ dock }: { dock: DockviewApi | null }) {
   const setError = useStore((s) => s.setError);
@@ -22,7 +26,7 @@ export function LayoutMenu({ dock }: { dock: DockviewApi | null }) {
   const save = async () => {
     if (!name) return;
     try {
-      await api.saveLayout(name, dock.toJSON());
+      await api.saveLayout(name, settled(dock.toJSON()));
       await refresh();
     } catch (e) {
       setError(e);
@@ -30,7 +34,7 @@ export function LayoutMenu({ dock }: { dock: DockviewApi | null }) {
   };
   const load = async (n: string) => {
     try {
-      dock.fromJSON((await api.layout(n)).layout as Parameters<DockviewApi["fromJSON"]>[0]);
+      dock.fromJSON(settled((await api.layout(n)).layout as Parameters<DockviewApi["fromJSON"]>[0]));
       setName(n);
     } catch (e) {
       setError(e);
@@ -55,7 +59,7 @@ export function LayoutMenu({ dock }: { dock: DockviewApi | null }) {
   };
   const addPanel = (component: string) => {
     const id = `${component}-${Date.now().toString(36)}`;
-    dock.addPanel({ id, component, title: PANELS[component].title, floating: { width: 520, height: 360 } });
+    dock.addPanel({ id, component, title: PANELS[component].title, floating: SIZES[component] ?? SIZE });
   };
 
   return (

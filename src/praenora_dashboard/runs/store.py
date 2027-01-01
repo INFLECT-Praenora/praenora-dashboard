@@ -79,6 +79,9 @@ class RunStore:
             )
         else:
             raise RunNotFound(f"{path} holds no run (no run-record.json or run.log)")
+        for file in (source.log, source.status, source.out, source.record, source.trace):
+            if file.exists():
+                source.confined(file)
         doc = _read_json(source.record) or {}
         execution, repro = doc.get("execution") or {}, doc.get("reproducibility") or {}
         workflow = repro.get("workflow") or {}
@@ -97,7 +100,7 @@ class RunStore:
             status_path=str(source.status),
             out_path=str(source.out),
         )
-        if source.graph.is_file():
+        if source.holds(source.graph):
             shutil.copy(source.graph, record.paths().graph)
         return record
 

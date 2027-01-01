@@ -9,14 +9,15 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from praenora_dashboard.api.deps import get_services
+from praenora_dashboard.runs.events import TraceIndexEntry
+from praenora_dashboard.runs.ingest.messages import read_message, read_messages
 from praenora_dashboard.runs.ingest.timings import TimingProfile, parse_timings
-from praenora_dashboard.runs.ingest.trace import read_trace_record
 from praenora_dashboard.runs.manager import RunRequest
 from praenora_dashboard.runs.models import RunRecord
-from praenora_dashboard.runs.timeline import RunTimeline
+from praenora_dashboard.runs.timeline import RunTimeline, streams_document
 from praenora_dashboard.services import Services
 from praenora_dashboard.workspaces.models import WorkflowGraph
 
@@ -26,6 +27,10 @@ router = APIRouter()
 class ImportBody(BaseModel):
     path: str
     name: str | None = None
+
+
+class MessageDataBody(BaseModel):
+    idx: list[int] = Field(max_length=5000)
 
 
 def view(s: Services, record: RunRecord) -> dict[str, Any]:
@@ -135,9 +140,40 @@ async def message(run_id: str, idx: int, s: Services = Depends(get_services)) ->
     if not 0 <= idx < len(entries):
         raise HTTPException(404, f"run {run_id} has no message {idx}")
     entry = entries[idx]
-    return await asyncio.to_thread(
-        lambda: read_trace_record(s.runs.require(run_id).paths().trace, entry)
-    )
+    return await asyncio.to_thread(lambda: read_message(s.runs.require(run_id).paths(), entry))
+
+
+@router.get("/runs/{run_id}/streams")
+async def message_streams(
+    run_id: str, after: int = 0, s: Services = Depends(get_services)
+) -> Response:
+    found = await s.manager.read_timeline(run_id, lambda t: t.stream_entries(max(0, after)))
+    answer = await asyncio.to_thread(lambda: json.dumps(streams_document(*found)))
+    return Response(answer, media_type="application/json")
+
+
+@router.post("/runs/{run_id}/message-data")
+async def message_data(
+    run_id: str, body: MessageDataBody, s: Services = Depends(get_services)
+) -> Response:
+    """The data of several messages, long strings cut: as many as fit in one answer; `left` are
+    the ones to ask for next."""
+
+    def find(timeline: RunTimeline) -> list[TraceIndexEntry]:
+        entries = timeline.entries
+        for idx in body.idx:
+            if not 0 <= idx < len(entries):
+                raise HTTPException(404, f"run {run_id} has no message {idx}")
+        return [entries[idx] for idx in body.idx]
+
+    entries = await s.manager.read_timeline(run_id, find)
+    paths = s.runs.require(run_id).paths()
+
+    def answer() -> bytes:
+        messages, count = read_messages(paths, entries)
+        return json.dumps({"messages": messages, "left": body.idx[count:]}).encode()
+
+    return Response(await asyncio.to_thread(answer), media_type="application/json")
 
 
 @router.get("/runs/{run_id}/timings")

@@ -1,0 +1,97 @@
+{
+  "kind": "message-type",
+  "format_version": "0.1.0",
+  "id": "pmp.candidate-set",
+  "version": "0.1.0",
+  "status": "draft",
+  "summary": "A population of candidate models with their parameters and statuses (draft).",
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "required": [
+      "candidates"
+    ],
+    "properties": {
+      "candidates": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "id",
+            "model",
+            "parameters",
+            "status",
+            "origin"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "model": {
+              "type": "object",
+              "required": [
+                "href",
+                "sha256"
+              ],
+              "properties": {
+                "href": {
+                  "description": "A path relative to directories.work_root, or a data: URI (docs/specs/protocol.md, Documents and schemas).",
+                  "type": "string",
+                  "minLength": 1,
+                  "not": {
+                    "pattern": "[\\n\\r]"
+                  },
+                  "if": {
+                    "pattern": "^data:"
+                  },
+                  "then": {
+                    "pattern": "^data:[^,]{0,256},"
+                  },
+                  "else": {
+                    "if": {
+                      "maxLength": 4096
+                    },
+                    "then": {
+                      "pattern": "^(?!/|.*//|.*/$|\\.{1,2}(?:/|$)|.*/\\.{1,2}(?:/|$)|[^/]*:|[^/]{256}|.*/[^/]{256})[^\\\\\\u0000]*$"
+                    },
+                    "else": {
+                      "maxLength": 4096
+                    }
+                  }
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "patternProperties": {
+                "^x-": {}
+              },
+              "additionalProperties": false
+            },
+            "parameters": {
+              "type": "object"
+            },
+            "status": {
+              "type": "string",
+              "minLength": 1
+            },
+            "origin": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "patternProperties": {
+            "^x-": {}
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "patternProperties": {
+      "^x-": {}
+    },
+    "additionalProperties": false
+  }
+}

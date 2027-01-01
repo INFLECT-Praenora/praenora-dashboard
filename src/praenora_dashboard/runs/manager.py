@@ -18,7 +18,7 @@ from praenora_dashboard.runs.driver_cli import LiveRun, build_run_argv
 from praenora_dashboard.runs.hub import EventHub, Subscription
 from praenora_dashboard.runs.models import RunOverrides, RunRecord
 from praenora_dashboard.runs.store import RunStore
-from praenora_dashboard.runs.timeline import RunTimeline, load_run_timeline
+from praenora_dashboard.runs.timeline import FINISHED, RunTimeline, load_run_timeline
 from praenora_dashboard.runtimes.cli import CliError, RuntimeCli
 from praenora_dashboard.runtimes.registry import RuntimeRegistry
 from praenora_dashboard.workspaces.graph import assemble_graph, build_graph, workspace_search_args
@@ -195,6 +195,9 @@ class RunManager:
             "completed",
         ):
             timeline.state, timeline.error = record.state, record.error
+        elif timeline.state == "created" and record.state in FINISHED:  # a run without a log
+            timeline.state = record.state
+            timeline.started_at, timeline.finished_at = record.started_at, record.finished_at
         return timeline
 
     def subscribe(self, run_id: str) -> tuple[Subscription, dict[str, Any]]:

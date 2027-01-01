@@ -35,6 +35,19 @@ describe("api.timingsFile", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response('{"detail":"run r1 has no timing profile"}', { status: 404 })));
     await expect(api.timingsFile("r1")).rejects.toMatchObject({ status: 404, message: "run r1 has no timing profile" });
   });
+
+  it("says what the server found wrong with a request", async () => {
+    const detail = [{ type: "value_error", loc: ["body", "plot"], msg: "Value error, the plot takes more than 1000000 bytes" }];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail }), { status: 422 })));
+    await expect(api.views()).rejects.toMatchObject({ status: 422, message: "Value error, the plot takes more than 1000000 bytes" });
+  });
+
+  it("deletes a view as it was read", async () => {
+    const fetch = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetch);
+    await api.deleteView("v/1", "2026-01-01T00:00:00+00:00");
+    expect(fetch.mock.calls[0] as unknown[]).toMatchObject(["/api/views/v%2F1?updated_at=2026-01-01T00%3A00%3A00%2B00%3A00", { method: "DELETE" }]);
+  });
 });
 
 describe("openStream", () => {

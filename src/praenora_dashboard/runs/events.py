@@ -44,7 +44,8 @@ class LogRecord(BaseModel):
 
 
 class TraceIndexEntry(BaseModel):
-    """Where one record of `trace/messages.jsonl` lies, and what it is about."""
+    """Where one record of `trace/messages.jsonl` lies, and what it is about. The fields after
+    `source` stay on the server (`exclude`)."""
 
     idx: int
     offset: int
@@ -56,6 +57,18 @@ class TraceIndexEntry(BaseModel):
     phase: str | None = None
     type: str | None = None
     source: str | None = None
+    type_version: str | None = Field(default=None, exclude=True)
+    message_id: str | None = Field(default=None, exclude=True)
+    # The envelope's own tick: a delayed connection delivers it at a later one.
+    message_tick: int | None = Field(default=None, exclude=True)
+    logical_time: float | None = Field(default=None, exclude=True)
+    # The recorded output it lies in, relative to the output directory; None for the trace.
+    file: str | None = Field(default=None, exclude=True)
+
+    @property
+    def stream_tick(self) -> int | None:
+        """The tick its message is of, in its source's stream."""
+        return self.tick if self.message_tick is None else self.message_tick
 
 
 class RunStateEvent(BaseModel):

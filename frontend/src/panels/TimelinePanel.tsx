@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
 import type { TimingProfile } from "../api/types";
 import { Chart } from "../components/Chart";
+import { save } from "../components/download";
 import { axisStyle, baseOption } from "../components/theme";
 import { fromLogs, fromProfile } from "./timelineBars";
 import { useFocus, useStore } from "../state/store";
@@ -98,16 +99,4 @@ export function TimelinePanel(props: IDockviewPanelProps<Params>) {
       {option ? <Chart option={option} /> : <div className="muted pad">No completed tick at the cursor.</div>}
     </div>
   );
-}
-
-/** Save a file the API sent (fetched with the token) as a download. */
-function save(file: Blob, name: string) {
-  const href = URL.createObjectURL(file);
-  const link = document.createElement("a");
-  link.href = href;
-  link.download = name;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(href), 60_000); // some browsers read it after click returns
 }

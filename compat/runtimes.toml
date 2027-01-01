@@ -41,6 +41,14 @@ directory) and a work directory per step (`<output dir>/work/<step>`); model-fil
 macos-arm64 archive needs macOS 15."""
 
 [[runtime]]
+version = "0.4.1"
+status = "supported"
+fixtures = ["v0.4.1-estimate-predict"]
+notes = """Formats, telemetry and options as 0.4.0. Validation reports each cycle of a workflow, not \
+only the first (at most 100 among the same steps), and checks what it can around unknown \
+capabilities. The macos-arm64 archive needs macOS 15."""
+
+[[runtime]]
 version = "0.2.0+develop"
 status = "supported"
 fixtures = ["develop-estimate-predict"]

@@ -25,7 +25,7 @@ from scripts.make_demo_run import Demo, make
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "tests" / "fixtures" / "runs" / "v0.2.0-estimate-predict"
-LATEST = ROOT / "tests" / "fixtures" / "runs" / "v0.4.0-estimate-predict"
+LATEST = ROOT / "tests" / "fixtures" / "runs" / "v0.4.1-estimate-predict"
 CLIENT = ROOT / "frontend" / "src"
 
 

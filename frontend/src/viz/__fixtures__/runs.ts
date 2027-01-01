@@ -1,4 +1,4 @@
-// Messages of a real run (the runtime's example, v0.4.0) and of a synthetic one, as the API answers
+// Messages of a real run (the runtime's example, v0.4.1) and of a synthetic one, as the API answers
 // them; written by `python -m scripts.export_frontend_fixture`.
 import type { Message, StreamIndex } from "../table";
 import estimatePredict from "./estimate-predict.json";

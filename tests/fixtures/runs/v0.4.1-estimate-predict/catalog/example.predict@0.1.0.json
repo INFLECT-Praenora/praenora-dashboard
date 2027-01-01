@@ -1,0 +1,22 @@
+{
+  "format_version": "0.1.0",
+  "id": "example.predict",
+  "inputs": {
+    "state": {
+      "required": true,
+      "type": "example.state-estimate",
+      "type_version": "0.1.0"
+    }
+  },
+  "kind": "capability-definition",
+  "outputs": {
+    "predictions": {
+      "required": true,
+      "type": "pmp.prediction-set",
+      "type_version": "0.1.0"
+    }
+  },
+  "status": "stable",
+  "summary": "Predicts forward from a state estimate.",
+  "version": "0.1.0"
+}

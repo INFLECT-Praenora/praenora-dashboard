@@ -1,0 +1,27 @@
+{
+  "format_version": "0.1.0",
+  "id": "example.estimate",
+  "inputs": {
+    "observations": {
+      "required": true,
+      "type": "pmp.observation-batch",
+      "type_version": "0.1.0"
+    },
+    "prior": {
+      "required": false,
+      "type": "pmp.prediction-set",
+      "type_version": "0.1.0"
+    }
+  },
+  "kind": "capability-definition",
+  "outputs": {
+    "state": {
+      "required": true,
+      "type": "example.state-estimate",
+      "type_version": "0.1.0"
+    }
+  },
+  "status": "stable",
+  "summary": "Estimates the state from new observations and an optional prior prediction.",
+  "version": "0.1.0"
+}

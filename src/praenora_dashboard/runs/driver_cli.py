@@ -15,6 +15,7 @@ from typing import Any
 from praenora_dashboard.runs.events import MessageEvent, RunStateEvent, StatusEvent, TimingsEvent
 from praenora_dashboard.runs.hub import EventHub
 from praenora_dashboard.runs.ingest.logs import events_from_log, parse_log_line
+from praenora_dashboard.runs.ingest.messages import read_outputs
 from praenora_dashboard.runs.ingest.timings import parse_timings
 from praenora_dashboard.runs.ingest.trace import TraceReader
 from praenora_dashboard.runs.models import RunOverrides, RunPaths, RunRecord
@@ -135,10 +136,12 @@ class LiveRun:
 
     def _read(self) -> list[Any]:
         """The events in what the run wrote since the last read. Blocking file I/O and parsing:
-        the follower runs it in a thread. A record that cannot be parsed is skipped and counted."""
+        the follower runs it in a thread. A record that cannot be parsed is skipped and counted.
+        Files that are links to outside the run's directory are not read, now or in replay."""
         events: list[Any] = []
+        paths = self.paths
         index = len(self.timeline.records)
-        for line in self._log.read_lines():
+        for line in self._log.read_lines() if paths.holds(paths.log) else []:
             try:
                 record = parse_log_line(line, index)
                 if record is None:
@@ -149,10 +152,11 @@ class LiveRun:
                 continue
             index += 1
             events += parsed
-        events += [MessageEvent(entry=entry) for entry in self._trace.read_new()]
-        snapshot = self._status.poll()
+        if paths.holds(paths.trace):
+            events += [MessageEvent(entry=entry) for entry in self._trace.read_new()]
+        snapshot = self._status.poll() if paths.holds(paths.status) else None
         if snapshot is not None:
-            with self.paths.status_history.open("a", encoding="utf-8") as fh:
+            with paths.status_history.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(snapshot) + "\n")
             events.append(StatusEvent(snapshot=snapshot))
         return events
@@ -179,6 +183,9 @@ class LiveRun:
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(self.process.wait(), POLL_S)
             published = self._apply(await asyncio.to_thread(self._read))
+            if not self.timeline.entries:  # no message trace: the recorded outputs, then
+                outputs = await asyncio.to_thread(read_outputs, self.paths)
+                published += self._apply([MessageEvent(entry=entry) for entry in outputs])
             published += self._finish()
             self.hub.publish(self.record.id, published)
             await self._notify()
@@ -225,13 +232,14 @@ class LiveRun:
             record.error = error
             stopped = code == EXIT_STOPPED or (self._stop_requested and code in (-2, -9))
             record.state = "stopped" if stopped else "failed"
-        run_record = _read_json(self.paths.record)
+        holds = self.paths.holds
+        run_record = _read_json(self.paths.record) if holds(self.paths.record) else None
         if run_record:
             record.fingerprint = record.fingerprint or run_record.get("fingerprint")
             wf = (run_record.get("reproducibility") or {}).get("workflow") or {}
             if wf:
                 record.workflow = {"name": wf.get("name"), "version": wf.get("version")}
-        if self.paths.timings.is_file():
+        if holds(self.paths.timings):
             try:
                 spans = len(parse_timings(self.paths.timings.read_text()).spans)
                 published += self.timeline.apply(TimingsEvent(spans=spans))

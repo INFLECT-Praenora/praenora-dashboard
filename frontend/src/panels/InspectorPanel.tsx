@@ -1,15 +1,17 @@
 import type { IDockviewPanelProps } from "dockview-react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
-import type { GraphEdge, TraceEntry, TraceRecord } from "../api/types";
+import type { TraceEntry, TraceRecord } from "../api/types";
 import { DataTable } from "../components/DataTable";
 import { JsonTree } from "../components/JsonTree";
 import { SeriesPlot } from "../components/SeriesPlot";
 import { useThrottled } from "../hooks/useThrottled";
 import { detectRenderers, findRecordArrays, seriesArrays, type RendererKind } from "../inspect/renderers";
 import { useFocus, useStore } from "../state/store";
+import { edgeEntries } from "./edgeEntries";
 import { MessageCache } from "./messageCache";
 import { usePanelParams } from "./params";
+import { openPlots } from "./plot/openPlots";
 
 interface Params {
   renderers: Record<string, RendererKind>;
@@ -22,18 +24,13 @@ const records = new MessageCache(256);
 records.select(useStore.getState().runId);
 useStore.subscribe((state) => records.select(state.runId));
 
-function matchesEdge(entry: TraceEntry, edge: GraphEdge): boolean {
-  if (!edge.target.startsWith("outputs.")) {
-    return entry.direction === "in" && entry.step === edge.target && entry.port === edge.target_port;
-  }
-  return entry.direction === "out" && entry.step === edge.source && entry.port === edge.source_port;
-}
-
-function Message({ runId, entry, kind, onKind }: {
+function Message({ runId, entry, kind, onKind, onPlot }: {
   runId: string;
   entry: TraceEntry;
   kind: RendererKind | undefined;
   onKind: (kind: RendererKind) => void;
+  /** Opens the plots of a source. */
+  onPlot: (source: string) => void;
 }) {
   const key = `${runId}:${entry.idx}`;
   // Keep showing the previous message of this port until the new one arrives.
@@ -70,6 +67,9 @@ function Message({ runId, entry, kind, onKind }: {
         {kinds.map((k) => (
           <button key={k} className={k === shown ? "on" : undefined} onClick={() => onKind(k)}>{k}</button>
         ))}
+        {entry.source && entry.direction && (
+          <button title="Plot the messages of this source" onClick={() => onPlot(entry.source!)}>Plot</button>
+        )}
       </div>
       {!record ? (
         <div className="muted">loading…</div>
@@ -116,15 +116,10 @@ export function InspectorPanel(props: IDockviewPanelProps<Params>) {
 
   const edge = selection?.kind === "edge" ? graph?.edges.find((e) => e.id === selection.id) : undefined;
   const step = selection?.kind === "step" ? selection.id : !selection ? focus.step : null;
-  const shown = entries.filter((e) => {
-    if (!params.showLookups && e.direction === null) return false;
-    if (edge) return matchesEdge(e, edge);
-    if (selection?.kind === "node" && selection.id.startsWith("outputs.") && graph) {
-      const into = graph.edges.find((g) => g.target === selection.id);
-      return !!into && matchesEdge(e, into);
-    }
-    return step ? e.step === step : true;
-  });
+  const visible = entries.filter((e) => params.showLookups || e.direction !== null);
+  const output = selection?.kind === "node" && selection.id.startsWith("outputs.") && graph;
+  const along = edge ?? (output ? graph.edges.find((g) => g.target === selection.id) : undefined);
+  const shown = along ? edgeEntries(visible, along) : output ? [] : visible.filter((e) => !step || e.step === step);
 
   if (!runId) return <div className="panel muted">Select a run.</div>;
   const what = edge
@@ -153,6 +148,7 @@ export function InspectorPanel(props: IDockviewPanelProps<Params>) {
           runId={runId}
           entry={e}
           kind={e.type ? params.renderers[e.type] : undefined}
+          onPlot={(source) => openPlots(props.containerApi, source)}
           onKind={(k) => e.type && update({ renderers: { ...params.renderers, [e.type]: k } })}
         />
       ))}

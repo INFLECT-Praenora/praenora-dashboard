@@ -36,4 +36,13 @@ describe("RunsPanel", () => {
     expect(await screen.findAllByText(/started in/)).toHaveLength(1);
     expect(screen.getByText("started in /work/workflow")).toBeTruthy();
   });
+
+  it("says which files of an imported run are not read", async () => {
+    const runs = [{ ...run("linked", null), linked_outside: ["out"] }, { ...run("whole", null), linked_outside: [] }];
+    vi.spyOn(api, "runs").mockResolvedValue(runs);
+    useStore.setState({ runs });
+    render(<RunsPanel />);
+    expect(await screen.findAllByText(/not read/)).toHaveLength(1);
+    expect(screen.getByText("not read: out (a link to outside the run's directory)")).toBeTruthy();
+  });
 });

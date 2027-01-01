@@ -1,5 +1,8 @@
 import asyncio
 import base64
+import json
+import os
+import shutil
 import threading
 import time
 from pathlib import Path
@@ -128,6 +131,24 @@ def test_run_lifecycle(client: TestClient, fake_runtime) -> None:
     assert client.get(f"/api/runs/{run_id}/messages/99999").status_code == 404
     assert client.delete(f"/api/runs/{run_id}").status_code == 204
     assert client.get(f"/api/runs/{run_id}").status_code == 404
+
+
+def test_message_data_answers_several_messages_at_once(client: TestClient) -> None:
+    run_id = client.post(
+        "/api/runs/import", json={"path": str(FIXTURES / "v0.4.0-estimate-predict")}
+    ).json()["id"]
+    base = f"/api/runs/{run_id}"
+    streams = {s["source"]: s for s in client.get(f"{base}/streams").json()["streams"]}
+    wanted = streams["predict.predictions"]["idx"][2:5]
+    answer = client.post(f"{base}/message-data", json={"idx": wanted}).json()
+    assert [m["idx"] for m in answer["messages"]] == wanted
+    assert [m["tick"] for m in answer["messages"]] == [2, 3, 4]
+    assert answer["messages"][0]["data"]["predictions"] and answer["left"] == []
+    later = client.get(f"{base}/streams", params={"after": wanted[-1] + 1}).json()
+    assert all(min(s["idx"]) > wanted[-1] for s in later["streams"])
+    assert client.post(f"{base}/message-data", json={"idx": [99999]}).status_code == 404
+    assert client.post(f"{base}/message-data", json={"idx": [-1]}).status_code == 404
+    assert client.post(f"{base}/message-data", json={"idx": [0] * 5001}).status_code == 422
 
 
 def test_stream(client: TestClient, fake_runtime) -> None:
@@ -277,6 +298,138 @@ def test_attachments_validate_the_address_and_report_unreachable_servers(client)
     assert client.delete(f"/api/attachments/{doc['id']}").status_code == 204
 
 
+def test_files_linked_from_outside_a_run_are_not_served(tmp_path: Path) -> None:
+    allowed = tmp_path / "allowed"
+    run = allowed / "run"
+    shutil.copytree(FIXTURES / "v0.4.0-estimate-predict", run)
+    settings = Settings(data_dir=tmp_path / "data", allowed_roots=[allowed])
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as c:
+        imported = c.post("/api/runs/import", json={"path": str(run)}).json()
+        url = f"/api/runs/{imported['id']}"
+        assert imported["linked_outside"] == []
+        files = {
+            "out/run-record.json": [f"{url}/record"],
+            "out/trace/timings.json": [f"{url}/timings", f"{url}/files/timings.json"],
+        }
+        for name, urls in files.items():
+            assert [c.get(u).status_code for u in urls] == [200] * len(urls)
+            shutil.move(run / name, tmp_path / "elsewhere.json")
+            (run / name).symlink_to(tmp_path / "elsewhere.json")
+            for u in urls:
+                refused = c.get(u)
+                assert refused.status_code == 403, u
+                assert "outside the run's directory" in refused.json()["detail"]
+            assert c.get(url).json()["linked_outside"] == [name]
+            (run / name).unlink()
+            assert [c.get(u).status_code for u in urls] == [404] * len(urls)
+
+
+def test_an_imported_run_says_which_of_its_files_are_not_read(tmp_path: Path) -> None:
+    # Version 0.3.0 imported runs whose files were links to other directories, and read them.
+    run = tmp_path / "run"
+    shutil.copytree(FIXTURES / "v0.4.0-estimate-predict", run)
+    with TestClient(
+        create_app(Settings(data_dir=tmp_path / "data")), base_url="http://127.0.0.1"
+    ) as c:
+        run_id = c.post("/api/runs/import", json={"path": str(run)}).json()["id"]
+        shutil.move(run / "out", tmp_path / "elsewhere")
+        (run / "out").symlink_to(tmp_path / "elsewhere")
+        assert [r["linked_outside"] for r in c.get("/api/runs").json()] == [["out"]]
+        assert c.get(f"/api/runs/{run_id}").json()["linked_outside"] == ["out"]
+        again = c.post("/api/runs/import", json={"path": str(run)})
+        assert again.status_code == 403
+        assert f"{run.resolve()} links to files outside it (out)" in again.json()["detail"]
+
+
+@pytest.mark.parametrize("closed", [".", "out", "out/outputs", "out/trace"])
+def test_a_run_that_cannot_be_read_does_not_hide_the_others(
+    client: TestClient, tmp_path: Path, closed: str
+) -> None:
+    run = tmp_path / "run"
+    shutil.copytree(FIXTURES / "v0.4.0-estimate-predict", run)
+    if closed == "out/outputs":
+        shutil.rmtree(run / "out" / "trace")  # its messages are the recorded outputs
+    run_id = client.post("/api/runs/import", json={"path": str(run)}).json()["id"]
+    (run / closed).chmod(0)
+    try:
+        if os.access(run / closed, os.R_OK):
+            pytest.skip("this user can read every directory")
+        listed = client.get("/api/runs")
+        assert listed.status_code == 200
+        assert [(r["id"], r["linked_outside"]) for r in listed.json()] == [(run_id, [])]
+        url = f"/api/runs/{run_id}"
+        assert client.get(f"{url}/timeline").status_code == 200
+        assert client.get(f"{url}/streams").status_code == 200
+        for path in ("timings", "files/timings.json"):
+            assert client.get(f"{url}/{path}").status_code == 404, path
+        found = 200 if closed.startswith("out/") else 404
+        assert client.get(f"{url}/record").status_code == found
+    finally:
+        (run / closed).chmod(0o755)
+
+
+@pytest.mark.parametrize("closed", [".", "out"])
+def test_importing_a_directory_that_cannot_be_read_says_so(
+    client: TestClient, tmp_path: Path, closed: str
+) -> None:
+    run = tmp_path / "run"
+    shutil.copytree(FIXTURES / "v0.4.0-estimate-predict", run)
+    (run / closed).chmod(0)
+    try:
+        if os.access(run / closed, os.R_OK):
+            pytest.skip("this user can read every directory")
+        refused = client.post("/api/runs/import", json={"path": str(run)})
+        assert refused.status_code == 403
+        assert refused.json()["detail"] == f"{run.resolve()} cannot be read by the server"
+    finally:
+        (run / closed).chmod(0o755)
+
+
+def test_a_directory_in_the_place_of_a_file_does_not_hide_the_run(
+    client: TestClient, tmp_path: Path
+) -> None:
+    run = tmp_path / "run"
+    shutil.copytree(FIXTURES / "v0.4.0-estimate-predict", run)
+    for name in ("run.log", "status.json", "out/trace/timings.json"):
+        (run / name).unlink()
+        (run / name).mkdir()
+    url = f"/api/runs/{client.post('/api/runs/import', json={'path': str(run)}).json()['id']}"
+    timeline = client.get(f"{url}/timeline")
+    assert timeline.status_code == 200 and len(timeline.json()["ticks"]) == 12
+    assert client.get(f"{url}/timings").status_code == 404
+
+
+def test_a_message_without_a_finite_time_leaves_valid_json(client: TestClient, tmp_path) -> None:
+    run = tmp_path / "run"
+    shutil.copytree(FIXTURES / "v0.4.0-estimate-predict", run)
+    (run / "run.log").unlink()
+    trace = run / "out" / "trace" / "messages.jsonl"
+    envelope = '{"source": "a.b", "type": "t", "tick": 0, "logical_time": NaN, "data": 1}'
+    trace.write_text(f'{{"tick": 0, "step": "a", "envelope": {envelope}}}\n')
+    url = f"/api/runs/{client.post('/api/runs/import', json={'path': str(run)}).json()['id']}"
+
+    def refuse(constant: str) -> None:
+        raise AssertionError(f"{constant} is no JSON")
+
+    streams = client.get(f"{url}/streams")
+    assert json.loads(streams.text, parse_constant=refuse)["streams"][0]["logical_times"] == [None]
+    data = client.post(f"{url}/message-data", json={"idx": [0]})
+    assert json.loads(data.text, parse_constant=refuse)["messages"][0]["logical_time"] is None
+    assert client.get(f"{url}/timeline").status_code == 200
+
+
+def test_the_page_is_checked_for_a_new_version_at_each_visit(tmp_path: Path) -> None:
+    static = tmp_path / "static"
+    (static / "assets").mkdir(parents=True)
+    (static / "index.html").write_text("<html></html>")
+    (static / "assets" / "index-1.js").write_text("1")
+    app = create_app(Settings(data_dir=tmp_path / "data", static_dir=static))
+    with TestClient(app, base_url="http://127.0.0.1") as c:
+        for path in ("/", "/index.html", "/runs/some-run"):
+            assert c.get(path).headers["cache-control"] == "no-cache", path
+        assert "cache-control" not in c.get("/assets/index-1.js").headers  # named by its contents
+
+
 def test_unknown_api_paths_answer_json_404_not_the_app(tmp_path: Path):
     static = tmp_path / "static"
     static.mkdir()
@@ -305,7 +458,9 @@ def test_logs_tail_returns_the_latest_records(client: TestClient) -> None:
 class WatchedTimeline(RunTimeline):
     """A timeline that notes the threads reading what the event loop changes."""
 
-    WATCHED = frozenset({"to_summary", "logs", "messages", "ticks", "records", "entries"})
+    WATCHED = frozenset(
+        {"to_summary", "logs", "messages", "message_streams", "ticks", "records", "entries"}
+    )
 
     def __init__(self, loaded: RunTimeline) -> None:
         self.readers: set[int] = set()
@@ -345,6 +500,8 @@ def test_a_followed_runs_timeline_is_read_on_the_event_loop(client: TestClient) 
     assert client.get(f"{base}/messages").json()
     assert client.get(f"{base}/messages/0").status_code == 200
     assert client.get(f"{base}/messages/100000").status_code == 404
+    assert len(client.get(f"{base}/streams").json()["streams"]) == 3
+    assert client.post(f"{base}/message-data", json={"idx": [0]}).status_code == 200
     assert timeline.readers == {loop_thread}
 
 

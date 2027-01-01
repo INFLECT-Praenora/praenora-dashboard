@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 SCHEMA_VERSION = 1
-COLLECTIONS = ("runtimes", "workspaces", "runs", "layouts", "attachments")
+COLLECTIONS = ("runtimes", "workspaces", "runs", "layouts", "attachments", "views")
 
 
 class Database:

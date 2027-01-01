@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -29,14 +30,44 @@ class RunPaths:
     def confined(self, path: Path) -> Path:
         """`path`, resolved, if it lies in the run's directory: a link must not lead a reader out
         of the directories an operator registered. An imported run's directory holds its log."""
-        return confine(path, [self.log.parent])
+        try:
+            return confine(path, [self.log.parent])
+        except PathNotAllowed:
+            raise PathNotAllowed(
+                f"{path} is a link to outside the run's directory: the dashboard does not read it"
+            ) from None
 
     def holds(self, path: Path) -> bool:
-        """Whether `path` exists in the run's directory."""
+        """Whether `path` is a file in the run's directory that can be read."""
+        return os.path.isfile(path) and os.access(path, os.R_OK) and self._inside(path)
+
+    def _inside(self, path: Path) -> bool:
         try:
-            return self.confined(path).exists()
-        except (PathNotAllowed, OSError, RuntimeError):  # RuntimeError: a loop of links
+            self.confined(path)
+        except (OSError, RuntimeError):  # RuntimeError: a loop of links
             return False
+        return True
+
+    def linked_outside(self) -> list[str]:
+        """What of the run exists outside its directory, by links, and so is not read: the paths
+        in it, without those below another of them."""
+        files = [self.log, self.status, self.out, self.record, self.trace.parent, self.trace]
+        files += [self.timings, self.outputs, *self.output_files()]
+        if self.root == self.log.parent:  # the graph of an imported run is the dashboard's copy
+            files.append(self.graph)
+        found: list[Path] = []
+        for file in files:  # directories come before what they hold: only links lead out of them
+            leads_out = os.path.islink(file) and os.path.exists(file) and not self._inside(file)
+            if leads_out and not any(file.is_relative_to(other) for other in found):
+                found.append(file)
+        return [file.relative_to(self.log.parent).as_posix() for file in found]
+
+    def output_files(self) -> list[Path]:
+        """The recorded outputs, if their directory can be listed."""
+        try:
+            return sorted(self.outputs.glob("*.jsonl"))
+        except OSError:
+            return []
 
     @property
     def trace(self) -> Path:

@@ -138,6 +138,20 @@ def test_a_run_whose_files_are_linked_from_elsewhere_is_not_imported(tmp_path: P
         Env(tmp_path).store.import_dir(run)
 
 
+@pytest.mark.parametrize(
+    "linked", ["graph.json", "out/outputs/state.jsonl", "out/trace", "out/trace/timings.json"]
+)
+def test_an_import_refuses_every_file_linked_from_elsewhere(tmp_path: Path, linked: str) -> None:
+    run = tmp_path / "run"
+    shutil.copytree(FIXTURES / "v0.4.0-estimate-predict", run)
+    shutil.move(run / linked, tmp_path / "elsewhere")
+    (run / linked).symlink_to(tmp_path / "elsewhere")
+    env = Env(tmp_path)
+    with pytest.raises(PathNotAllowed, match=rf"\({linked}[,)]|\({linked}/"):
+        env.store.import_dir(run)
+    assert env.store.list() == []
+
+
 def test_an_imported_output_directory_has_its_records_state(tmp_path: Path) -> None:
     env = Env(tmp_path)
     record = env.store.import_dir(output_dir(tmp_path))

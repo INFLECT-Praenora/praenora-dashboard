@@ -21,7 +21,10 @@ workflows, watching their telemetry live, and replaying finished runs.
   goes through `Services.check_registrable()`: runtimes, imports, workspace roots and their search
   paths (resolved against the root, as the runtime gets them). The one exception is folder
   browsing (`GET /api/fs/dirs`, `api/fs.py`): it lists the names of a folder's subfolders, never
-  file names or contents, and stays inside `allowed_roots` when those are set.
+  file names or contents, and stays inside `allowed_roots` when those are set. A run's files are
+  read only within its directory (`RunPaths.confined`, `RunPaths.holds`), live and in replay,
+  whatever the allowed roots: an import that links out of it is refused, and `linked_outside` names
+  what is not read of a run imported before (it is empty for other runs).
 - Releases, `v*` tags and release assets are made only by the Build workflow and by publishing
   its drafts, never by hand ([Releasing](#releasing)).
 
@@ -331,9 +334,11 @@ Its jobs, which are also its check names:
 - **Python (ubuntu-24.04)**, **Python (macos-26)**: `uv sync --locked`, ruff, pyright, pytest.
 - **Frontend**: `npm ci`, eslint, tsc, vitest.
 - **Package**: `make package`; checks that the wheel and the sdist carry the version and the built
-  client; installs the wheel alone into a new environment and serves it (`/api/info` reports the
-  version, `/api/compat` the runtimes, `/` serves the client); keeps both packages and their
-  `.sha256` files as the workflow artifact `packages` for 7 days.
+  client, and the wheel the licenses of the packages the client bundles
+  (`static/third-party-licenses.txt`, made by `build.license` and `notices` in `vite.config.ts`);
+  installs the wheel alone into a new environment and serves it (`/api/info` reports the version,
+  `/api/compat` the runtimes, `/` serves the client); keeps both packages and their `.sha256` files
+  as the workflow artifact `packages` for 7 days.
 - **Container image**: builds the image from that wheel and tries it (`scripts/try_image.py`,
   [Container image](#container-image)); with `publish`, keeps it as the artifact `image` for a day.
 - **Draft release**, with `publish` only, after every other job passed: checks the packages

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from praenora_dashboard.db import Database
+from praenora_dashboard.paths import PathNotAllowed
 from praenora_dashboard.runs.models import RunPaths, RunRecord
 
 COLLECTION = "runs"
@@ -71,17 +72,24 @@ class RunStore:
         """Register a finished run made elsewhere: a dashboard-style run directory (`run.log`,
         `status.json`, `out/`) or a runtime output directory (holding `run-record.json`)."""
         path = path.expanduser().resolve()
-        if (path / "out" / "run-record.json").is_file() or (path / "run.log").is_file():
+        try:
+            whole = (path / "out" / "run-record.json").is_file() or (path / "run.log").is_file()
+            output = (path / "run-record.json").is_file()
+        except PermissionError as exc:
+            raise PathNotAllowed(f"{path} cannot be read by the server") from exc
+        if whole:
             source = RunPaths.for_dir(path)
-        elif (path / "run-record.json").is_file():
+        elif output:
             source = RunPaths(
                 root=path, log=path / "run.log", status=path / "status.json", out=path
             )
         else:
             raise RunNotFound(f"{path} holds no run (no run-record.json or run.log)")
-        for file in (source.log, source.status, source.out, source.record, source.trace):
-            if file.exists():
-                source.confined(file)
+        if linked := source.linked_outside():
+            raise PathNotAllowed(
+                f"{path} links to files outside it ({', '.join(linked)}), which the dashboard does "
+                "not read: import a directory that holds the run's files themselves"
+            )
         doc = _read_json(source.record) or {}
         execution, repro = doc.get("execution") or {}, doc.get("reproducibility") or {}
         workflow = repro.get("workflow") or {}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -61,6 +62,8 @@ def index_entry(record: dict[str, Any], idx: int, offset: int, length: int) -> T
     def known(key: str, *types: type) -> Any:
         """An envelope's field, when it is what it should be: a message is worth more than it."""
         value = envelope.get(key)
+        if isinstance(value, float) and not math.isfinite(value):  # JSON, to clients, has no NaN
+            return None
         return value if isinstance(value, types) and not isinstance(value, bool) else None
 
     return TraceIndexEntry(

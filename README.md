@@ -71,8 +71,9 @@ reopened) Workflow panel starts with none.
 The Plot panel offers the views that a run's messages support, by their types: observations,
 forecast trajectories and intervals, calibration (ranks and coverage), residuals and errors by lead
 time or candidate, parameter distributions and trade-offs, the fate and the ranking of candidates,
-scores over ticks, and, for any type of message, its numbers over ticks. *Plot* on a message in the
-Data panel shows the views of its source only.
+scores over ticks, estimated states, and, for any type of message, its numbers over ticks. *Plot* on
+a message in the Data panel shows the views of its source only. A browser that remembers its layout
+from a version before 0.4.0 opens without the panel: add it with *Layout ▸ Add a panel*.
 
 - Plots follow the cursor: in replay they show what was known at its tick, live they grow with the
   run. Views of calibration, residuals and errors take all ticks, wherever the cursor is. Each plot
@@ -102,13 +103,18 @@ Data panel shows the views of its source only.
 To try every view without a workflow that has all these messages, make a synthetic run and import
 it (*Runs → Import a run*): `uv run python scripts/make_demo_run.py <new directory>`, in a checkout.
 
-Replay: space plays and pauses (unless it presses a button), ← and → step (shift for 10), the slider scrubs. A live run can be
-paused and stepped back through while it keeps running; *live* returns to following it.
+Replay: space plays and pauses (unless it presses a button), ← and → step (shift for 10), the slider
+scrubs. A live run can be paused and stepped back through while it keeps running; *live* returns to
+following it.
+
+An imported run is read where it lies, and only within its directory: one whose files are links to
+elsewhere (its `out/`, say) is refused, and the Runs panel names the files it does not read of a run
+imported before version 0.4.0, which followed such links. Import a directory that holds the files.
 
 `praenora-dashboard serve --help` lists the options (`--host`, `--port`, `--data-dir`,
-`--token`, `--allow-host`, `--allow-root`, `--preload`). Without a token the server answers only requests
-addressed to a loopback name (or one given with `--allow-host`), and it refuses to listen beyond
-loopback unless `--insecure` is given: whoever can reach it can run programs on the machine.
+`--token`, `--allow-host`, `--allow-root`, `--preload`). Without a token the server answers only
+requests addressed to a loopback name (or one given with `--allow-host`), and it refuses to listen
+beyond loopback unless `--insecure` is given: whoever can reach it can run programs on the machine.
 With `--allow-root DIR` (repeatable), or directories in `PRAENORA_DASHBOARD_ALLOWED_ROOTS`
 (separated as in `PATH`), runtimes, workspaces with their module, provider and catalog paths, and
 imported runs are registered only under them (and the runtimes the dashboard installed).
@@ -171,4 +177,5 @@ Differences from a local install:
   slower, on Apple silicon or other ARM machines, where the wheel and the runtime's native
   archive are the better choice.
 
-See [AGENTS.md](AGENTS.md) for development.
+See [AGENTS.md](AGENTS.md) for development. The dashboard is under the [MIT license](LICENSE); the
+built client bundles packages under their own, which it serves at `/third-party-licenses.txt`.

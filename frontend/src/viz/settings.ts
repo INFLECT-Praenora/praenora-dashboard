@@ -489,4 +489,3 @@ export function settingsOf(drawing: Drawing): Settings {
     colors: names.flatMap((name) => (compiled!.colors.has(name) ? [{ name, color: compiled!.colors.get(name)! }] : [])),
   };
 }
-

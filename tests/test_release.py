@@ -66,6 +66,16 @@ def test_the_wheel_carries_the_compat_table() -> None:
     assert wheel.get("force-include", {}).get("compat/runtimes.toml") == packaged
 
 
+def test_the_client_is_built_with_the_notices_of_what_it_bundles() -> None:
+    # Their licenses ask for it. The Build workflow checks that the wheel holds the file.
+    name = "third-party-licenses.txt"
+    config = (ROOT / "frontend" / "vite.config.ts").read_text()
+    assert f'const LICENSES = "{name}"' in config and "license: { fileName: LICENSES }" in config
+    workflow = yaml.safe_load((WORKFLOWS / "build.yml").read_text())
+    steps = {step.get("name"): step for step in workflow["jobs"]["package"]["steps"]}
+    assert name in steps["Check the packages"]["run"]
+
+
 def test_compat_notes_show_whole_in_the_release_notes() -> None:
     # The Build workflow copies them into Markdown, where GitHub drops <placeholders> as unknown
     # HTML tags unless they are in a code span.

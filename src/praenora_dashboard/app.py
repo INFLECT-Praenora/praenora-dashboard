@@ -96,6 +96,8 @@ def _mount_static(app: FastAPI, static_dir: Path) -> None:
         if path == "api" or path.startswith("api/"):
             raise HTTPException(404, f"no API route /{path}")
         candidate = (static_dir / path).resolve()
-        if path and candidate.is_file() and candidate.is_relative_to(static_dir.resolve()):
+        inside = candidate.is_relative_to(static_dir.resolve())
+        if path and candidate != index.resolve() and candidate.is_file() and inside:
             return FileResponse(candidate)
-        return FileResponse(index)
+        # Browsers ask for the page each time: it names the client's files of this version.
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})

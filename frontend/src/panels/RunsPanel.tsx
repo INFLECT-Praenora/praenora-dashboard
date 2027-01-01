@@ -36,6 +36,11 @@ export function RunsPanel() {
               <td>
                 {r.workflow ? `${r.workflow.name}@${r.workflow.version}` : r.config}
                 {r.cwd && r.cwd !== r.dir && <div className="muted small">started in {r.cwd}</div>}
+                {!!r.linked_outside?.length && (
+                  <div className="small bad" title="Import a directory that holds the run's files themselves">
+                    {`not read: ${r.linked_outside.join(", ")} (${r.linked_outside.length > 1 ? "links" : "a link"} to outside the run's directory)`}
+                  </div>
+                )}
               </td>
               <td>
                 <span className="dot" style={{ background: STATE_COLOR[r.state] ?? "#6b6b6b" }} />

@@ -178,6 +178,10 @@ jobs:
             echo "::error::$wheel holds no built client (praenora_dashboard/static/index.html)"
             exit 1
           fi
+          if ! grep -qx 'praenora_dashboard/static/third-party-licenses.txt' <<< "$files"; then
+            echo "::error::$wheel holds no licenses of the packages bundled in the client"
+            exit 1
+          fi
           files=$(tar -tzf "dist/$sdist")
           if ! grep -qx "praenora_dashboard-$VERSION/src/praenora_dashboard/static/index.html" \
               <<< "$files"; then
@@ -390,8 +394,9 @@ jobs:
           print()
           print(
               "This repository's files are under the MIT license. The built client bundles "
-              "third-party JavaScript libraries (`frontend/package.json`), each under its own "
-              "license."
+              "third-party JavaScript libraries, each under its own license: see "
+              "`praenora_dashboard/static/third-party-licenses.txt` in the wheel, which the "
+              "dashboard serves at `/third-party-licenses.txt`."
           )
           EOF
           cat "$RUNNER_TEMP/notes.md"

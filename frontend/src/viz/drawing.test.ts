@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { compilePlot, type Compiled } from "./compile";
 import { newLayer, newPlot, type Layer } from "./doc";
 import { Drawing, rowAt, type Drawn } from "./drawing";
@@ -37,6 +37,9 @@ let wanted: Drawn;
 let drawing: Drawing;
 const heard = { onDrawn: vi.fn(), onError: vi.fn(), onTip: vi.fn(), onPick: vi.fn() };
 const settled = () => vi.waitFor(() => expect(drawing.busy).toBe(false));
+
+// Loading Vega takes longer than `settled` waits on a busy machine: not within a test, then.
+beforeAll(() => import("./vega"));
 
 beforeEach(() => {
   views.length = 0;

@@ -35,7 +35,7 @@ def read_outputs(paths: RunPaths) -> list[TraceIndexEntry]:
     """Index the recorded outputs, in tick order. Files linked from outside the run's output
     directory are left out."""
     found: list[TraceIndexEntry] = []
-    for path in sorted(paths.outputs.glob("*.jsonl")):
+    for path in paths.output_files():
         if not paths.holds(path):
             continue
         name = f"{paths.outputs.name}/{path.name}"

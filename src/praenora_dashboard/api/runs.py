@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +17,7 @@ from praenora_dashboard.runs.events import TraceIndexEntry
 from praenora_dashboard.runs.ingest.messages import read_message, read_messages
 from praenora_dashboard.runs.ingest.timings import TimingProfile, parse_timings
 from praenora_dashboard.runs.manager import RunRequest
-from praenora_dashboard.runs.models import RunRecord
+from praenora_dashboard.runs.models import RunPaths, RunRecord
 from praenora_dashboard.runs.timeline import RunTimeline, streams_document
 from praenora_dashboard.services import Services
 from praenora_dashboard.workspaces.models import WorkflowGraph
@@ -34,7 +35,20 @@ class MessageDataBody(BaseModel):
 
 
 def view(s: Services, record: RunRecord) -> dict[str, Any]:
-    return {**record.model_dump(mode="json"), "live": record.id in s.manager.live}
+    """A run as the client gets it. `linked_outside`: files of an imported run that are not read."""
+    linked = record.paths().linked_outside() if record.source == "imported" else []
+    live = record.id in s.manager.live
+    return {**record.model_dump(mode="json"), "live": live, "linked_outside": linked}
+
+
+def run_file(path: Path, paths: RunPaths, missing: str) -> Path:
+    """`path`, if the run has this file: not found without it or if it cannot be read, refused if
+    it is a link to outside the run's directory."""
+    if not paths.holds(path):
+        if os.path.isfile(path):
+            paths.confined(path)
+        raise HTTPException(404, missing)
+    return path
 
 
 @router.get("/runs")
@@ -97,11 +111,12 @@ def status_history(run_id: str, s: Services = Depends(get_services)) -> list[dic
 
 @router.get("/runs/{run_id}/record")
 def run_record(run_id: str, s: Services = Depends(get_services)) -> dict[str, Any]:
-    path = s.runs.require(run_id).paths().record
+    paths, missing = s.runs.require(run_id).paths(), f"run {run_id} has no run record"
+    path = run_file(paths.record, paths, missing)
     try:
         return json.loads(path.read_text())
     except (OSError, json.JSONDecodeError) as exc:
-        raise HTTPException(404, f"run {run_id} has no run record") from exc
+        raise HTTPException(404, missing) from exc
 
 
 @router.get("/runs/{run_id}/logs")
@@ -176,17 +191,17 @@ async def message_data(
     return Response(await asyncio.to_thread(answer), media_type="application/json")
 
 
+def timings_path(run_id: str, s: Services) -> Path:
+    paths = s.runs.require(run_id).paths()
+    return run_file(paths.timings, paths, f"run {run_id} has no timing profile")
+
+
 @router.get("/runs/{run_id}/timings")
 def timings(run_id: str, s: Services = Depends(get_services)) -> TimingProfile:
-    path = s.runs.require(run_id).paths().timings
-    if not path.is_file():
-        raise HTTPException(404, f"run {run_id} has no timing profile")
-    return parse_timings(path.read_text())
+    return parse_timings(timings_path(run_id, s).read_text())
 
 
 @router.get("/runs/{run_id}/files/timings.json")
 def timings_file(run_id: str, s: Services = Depends(get_services)) -> FileResponse:
-    path = s.runs.require(run_id).paths().timings
-    if not path.is_file():
-        raise HTTPException(404, f"run {run_id} has no timing profile")
+    path = timings_path(run_id, s)
     return FileResponse(path, media_type="application/json", filename=f"{run_id}-timings.json")

@@ -165,6 +165,8 @@ export interface RunRecord {
   dir: string;
   /** The directory a dashboard run started in. */
   cwd?: string | null;
+  /** Files of an imported run that are links to outside its directory: the server reads none. */
+  linked_outside?: string[];
   live: boolean;
 }
 
